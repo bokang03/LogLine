@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div class="error" role="alert" th:fragment="error">
+  <p th:text="${message}">오류 문구</p>
+  <p>오류 코드: <code th:text="${errorCode}">CODE</code></p>
+  <p>추적 ID: <code th:text="${traceId}">id</code></p>
+</div>
+</body>
+</html>

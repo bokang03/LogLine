@@ -1,0 +1,20 @@
+# 개발 PC 전용. bootJar에 들어가지 않는다.
+server:
+  address: 127.0.0.1
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        secure: false
+spring:
+  # .env의 운영 DB 값을 지운다. 접속 정보는 Docker Compose 컨테이너에서만 받는다.
+  datasource:
+    url: ""
+    username: ""
+    password: ""
+  docker:
+    compose:
+      file: compose.yaml
+logline:
+  base-url: http://localhost:8080
+  contact: local-dev@localhost

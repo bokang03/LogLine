@@ -1,0 +1,51 @@
+# 기본값은 운영 기준이다. 개발 PC용 값은 src/local/resources에 있다.
+# 비밀값은 여기에 적지 않는다. 환경 변수나 실행 폴더의 .env에서 읽는다(이름은 .env.example).
+# 같은 이름이 둘 다 있으면 환경 변수가 우선한다.
+spring:
+  config:
+    import: "optional:file:./.env[.properties]"
+  application:
+    name: logline
+  main:
+    banner-mode: "off"
+  flyway:
+    postgresql:
+      # 기본값은 잠금용 연결을 트랜잭션 안에서 놀게 두어, 마이그레이션이 10초를 넘으면
+      # idle_in_transaction_session_timeout에 끊긴다. 세션 잠금을 쓴다.
+      transactional-lock: false
+  datasource:
+    url: ${LOGLINE_DB_URL:}
+    username: ${LOGLINE_DB_USERNAME:}
+    password: ${LOGLINE_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        # 초 단위. 응답 없이 멈춘 DB 대비
+        socketTimeout: 10
+        # 제약 위반의 "Detail: Key (컬럼)=(값)"이 예외에 담겨 로그에 남지 않게 한다(설계 6장).
+        logServerErrorDetail: false
+        options: "-c lock_timeout=2s -c idle_in_transaction_session_timeout=10s -c statement_timeout=5s"
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: true
+logline:
+  base-url: ${LOGLINE_BASE_URL:}
+  contact: ${LOGLINE_CONTACT:}
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+logging:
+  charset:
+    console: UTF-8
+  structured:
+    format:
+      console: logstash

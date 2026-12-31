@@ -1,0 +1,103 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.2.1'
+}
+
+group = 'com.logline'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// local: 개발 PC에서만 쓰는 코드와 설정. bootRun과 테스트에만 들어가고 bootJar에는 들어가지 않는다.
+sourceSets {
+    local {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+    test {
+        compileClasspath += sourceSets.local.output
+        runtimeClasspath += sourceSets.local.output
+    }
+}
+
+dependencies {
+    def bom = platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation bom
+    testAndDevelopmentOnly bom
+
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    implementation 'org.webjars.npm:htmx.org:2.0.11'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    testAndDevelopmentOnly 'org.springframework.boot:spring-boot-docker-compose'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.testcontainers:testcontainers-postgresql:2.0.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+def checkDocker = tasks.register('checkDocker') {
+    description = 'Docker Desktop이 켜져 있는지 확인한다.'
+    def docker = providers.exec {
+        commandLine 'docker', 'version', '--format', '{{.Server.Version}}'
+        ignoreExitValue = true
+    }
+    def exitCode = docker.result.map { it.exitValue }
+    doLast {
+        def running = false
+        try {
+            running = exitCode.get() == 0
+        } catch (Exception ignored) {
+            // docker 명령 자체가 없는 경우
+        }
+        if (!running) {
+            throw new GradleException('Docker Desktop을 켜고 다시 실행하세요')
+        }
+    }
+}
+
+// 첫 단계에서 실패하도록 컴파일보다 먼저 실행한다.
+tasks.matching { it.name != 'checkDocker' && (it instanceof JavaCompile || it instanceof ProcessResources) }.configureEach {
+    mustRunAfter checkDocker
+}
+
+tasks.named('bootRun') {
+    dependsOn checkDocker
+    classpath += sourceSets.local.output
+    systemProperty 'spring.profiles.active', 'local'
+}
+
+tasks.named('test') {
+    dependsOn checkDocker, tasks.named('bootJar')
+    useJUnitPlatform()
+    // 저장소 폴더의 실제 .env를 테스트가 읽지 않도록 빈 폴더에서 실행한다.
+    def testDirectory = layout.buildDirectory.dir('test-work').get().asFile
+    workingDir = testDirectory
+    doFirst { testDirectory.mkdirs() }
+    systemProperty 'logline.test.boot-jar', tasks.named('bootJar').get().archiveFile.get().asFile.absolutePath
+    systemProperty 'logline.test.local-output', sourceSets.local.output.files.join(File.pathSeparator)
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.named('check') {
+    dependsOn checkDocker
+}

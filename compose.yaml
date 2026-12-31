@@ -1,0 +1,23 @@
+# 개발 PC 전용. bootRun이 이 파일로 PostgreSQL을 띄운다.
+name: logline
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: logline
+      POSTGRES_USER: logline
+      # 로컬 전용 비밀번호. 운영에서 쓰지 않는다.
+      POSTGRES_PASSWORD: local-only-password
+    ports:
+      # 127.0.0.1의 빈 포트를 자동으로 쓴다.
+      - "127.0.0.1::5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U logline -d logline"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
