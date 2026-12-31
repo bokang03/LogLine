@@ -1,0 +1,23 @@
+# 비밀값: 절대 커밋하지 않는다
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+application-secret*
+client_secret*.json
+
+# 빌드 결과
+.gradle/
+build/
+*.log
+
+# 편집기와 개인 설정
+.idea/
+*.iml
+.vscode/
+.claude/settings.local.json
