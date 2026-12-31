@@ -11,10 +11,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const designFile = path.join(here, '../TASK-001/02-설계문서.md');
 const htmlFile = path.join(here, 'LogLine-API-명세서.html');
 const pdfFile = path.join(here, 'LogLine-API-명세서.pdf');
-const DESIGN_VERSION = 'v1.1';
+const DESIGN_VERSION = 'v1.2';
 
 // 설계 문서에 없어 PM이 제안한 코드
-const PROPOSED = ['ALREADY_VERIFIED', 'THUMBNAIL_NOT_SUPPORTED', 'ALREADY_ACTIVE', 'ALREADY_RESOLVED', 'CSRF_INVALID'];
+const PROPOSED = [];
 
 const blogId = ['id', '경로', '필수', '블로그 번호'];
 const tlId = ['id', '경로', '필수', '타임라인 번호'];
@@ -22,7 +22,7 @@ const keywords = ['keywords[]', '본문', '필수', '1~20개, 각 1~20자. 영�
 const minScore = ['minScore', '본문', '필수', '`1` 넓게(화면 기본값) 또는 `3` 정확히'];
 const title = ['title', '본문', '필수', '1~50자'];
 const view = [
-  ['sort', '쿼리', '선택', '`desc` 최신순, `asc` 과거순. 기본값 `desc` {제안}'],
+  ['sort', '쿼리', '선택', '`desc` 최신순, `asc` 과거순. 기본값 `desc`'],
   ['year', '쿼리', '선택', '작성 연도(KST)'],
   ['month', '쿼리', '선택', '작성 월(KST)'],
   ['cursor', '쿼리', '선택', '다음 50개를 볼 때 사용. 마지막 글의 작성 시각과 번호'],
@@ -30,7 +30,7 @@ const view = [
 const cursorErr = [422, 'INVALID_INPUT', '`cursor` 형식이 틀림'];
 const notFound = [404, 'NOT_FOUND', '없거나 내 것이 아님'];
 const reportBody = [
-  ['email', '본문', '필수 {제안}', '254자 이하. 처리 90일 뒤 삭제'],
+  ['email', '본문', '필수', '254자 이하. 처리 90일 뒤 삭제'],
   ['reason', '본문', '필수', '10~1,000자'],
 ];
 
@@ -174,7 +174,6 @@ article{margin:0 0 22px;break-inside:avoid}article.long{break-inside:auto}
 <table class="errs"><thead><tr><th>상태</th><th>오류 코드</th><th>언제</th></tr></thead><tbody>
 <tr><td>500</td><td><code>INTERNAL_ERROR</code></td><td>예상하지 못한 오류. 변경 내용은 저장되지 않음</td></tr>
 <tr><td>503</td><td><code>SERVICE_UNAVAILABLE</code></td><td>DB에 연결할 수 없음. <code>Retry-After: 30</code></td></tr></tbody></table>
-<p><span class="prop">제안</span> 표시는 설계 문서에 값이 없어 PM이 제안한 항목입니다. 설계를 최종 승인할 때 확정합니다.</p>
 <div class="overview"><h2>2. 전체 목록 (${all.length}개)</h2><table class="toc">${toc}</table></div>
 ${detail}</body></html>`;
 }
