@@ -1,7 +1,13 @@
 package testsupport;
 
 import java.util.Map;
+import com.logline.common.error.JsonErrors;
+import com.logline.common.site.OnSite;
+import com.logline.common.site.Site;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** 테스트에만 있는 주소. com.logline 밖에 두어 컴포넌트 검색에 걸리지 않게 한다. */
 @TestConfiguration(proxyBeanMethods = false)
-@Import(ProbeControllers.Probe.class)
+@Import({ProbeControllers.Probe.class, ProbeControllers.BlogProbe.class})
 public class ProbeControllers {
 
     public static final String SECRET = "jdbc:postgresql://10.1.2.3:5432/internal";
@@ -22,6 +28,7 @@ public class ProbeControllers {
     public static final String BATCH_MARK = "SOCIAL-ID-MARK-batch";
 
     @RestController
+    @OnSite(Site.APP)
     public static class Probe {
 
         private final JdbcClient jdbc;
@@ -91,6 +98,12 @@ public class ProbeControllers {
             return "unreachable";
         }
 
+        @JsonErrors
+        @GetMapping("/test/json/boom")
+        String jsonBoom() {
+            throw new IllegalStateException("connect failed: " + SECRET);
+        }
+
         @GetMapping("/test/boom")
         String boom() {
             throw new IllegalStateException("connect failed: " + SECRET);
@@ -107,6 +120,59 @@ public class ProbeControllers {
 
         private String show(String name) {
             return jdbc.sql("SELECT current_setting(:name)").param("name", name).query(String.class).single();
+        }
+    }
+
+    /** 블로그 주소의 시험용 주소. */
+    @Controller
+    @OnSite(Site.BLOG)
+    public static class BlogProbe {
+
+        private final JdbcClient jdbc;
+
+        BlogProbe(JdbcClient jdbc) {
+            this.jdbc = jdbc;
+        }
+
+        @GetMapping("/test/blog/boom")
+        String boom() {
+            throw new IllegalStateException("connect failed: " + SECRET);
+        }
+
+        @GetMapping("/test/blog/slow")
+        @ResponseBody
+        String slow() {
+            return jdbc.sql("SELECT pg_sleep(8)::text").query(String.class).single();
+        }
+
+        /** 쿠키를 보내도 처리기에는 쿠키와 세션이 보이지 않아야 한다. */
+        @GetMapping("/test/blog/request")
+        @ResponseBody
+        String request(HttpServletRequest request) {
+            return "cookies=" + (request.getCookies() == null ? 0 : request.getCookies().length)
+                    + " session=" + (request.getSession(false) != null)
+                    + " sessionId=" + request.getRequestedSessionId();
+        }
+
+        /** 배포에 들어가는 화면 틀에 헤더를 덮으려는 스타일시트를 Shadow DOM 안에 넣는다. */
+        @GetMapping("/test/blog/hostile")
+        String hostile(Model model) {
+            model.addAttribute("title", "E6");
+            model.addAttribute("styles", java.util.List.of("/css/theme-basic.css", "/css/theme-hostile.css"));
+            model.addAttribute("content", "사용자의 글 ".repeat(200));
+            return "blog/frame";
+        }
+
+        @GetMapping(value = "/css/theme-hostile.css", produces = "text/css")
+        @ResponseBody
+        String hostileCss() {
+            return """
+                    :host { position: fixed !important; inset: 0 !important; z-index: 2147483647 !important;
+                            margin: -600px -600px 0 !important; width: 300vw !important; height: 300vh !important;
+                            max-width: none !important; background: rgb(255, 0, 0) !important; }
+                    article { position: fixed; inset: 0; z-index: 2147483647; margin-top: -1000px;
+                              background: rgb(255, 0, 0) url(http://evil.test/article.png); height: 5000px; }
+                    """;
         }
     }
 }

@@ -10,10 +10,12 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -25,11 +27,17 @@ import testsupport.ProbeControllers;
 
 /** PostgreSQL의 연결 수(53300)를 다 쓴 상태에서 새 연결이 필요한 요청은 503이다. */
 // 남는 연결이 없어야 새 연결이 필요해지므로, 이 시험에서만 유휴 연결을 채우지 않는다.
+@DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.datasource.hikari.minimum-idle=0")
 @Import(ProbeControllers.class)
 @ExtendWith(OutputCaptureExtension.class)
 class ConnectionLimitTest {
+
+    @AfterAll
+    static void stopDatabase() {
+        POSTGRES.stop();
+    }
 
     static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer("postgres:18.7").withCommand("postgres", "-c", "max_connections=12");

@@ -8,7 +8,7 @@ import org.springframework.jdbc.CannotGetJdbcConnectionException;
 /** 설계 6.5의 DB 장애 구분. 예외의 원인 사슬에서 SQLSTATE를 찾는다. */
 enum DatabaseFailure {
 
-    /** 연결 대기 초과, 연결 끊김(08xxx), 서버 종료(57P0x) */
+    /** 연결 대기 초과, 연결 끊김(08xxx), 서버 종료(57P0x), 연결 수 초과(53300) */
     CONNECTION("db_connection_failed", "잠시 점검 중이에요."),
     /** 커밋 중 끊김. 반영됐는지 알 수 없다. */
     COMMIT_UNKNOWN("db_commit_unknown", "처리됐는지 확인하지 못했어요. 잠시 뒤 다시 확인해 주세요."),
@@ -49,7 +49,8 @@ enum DatabaseFailure {
             }
             if (t instanceof SQLException sql && sql.getSQLState() != null) {
                 String state = sql.getSQLState();
-                if (state.startsWith("08") || state.startsWith("57P")) {
+                // 53300은 DB의 연결 수를 다 쓴 상태다(설계 6.5).
+                if (state.startsWith("08") || state.startsWith("57P") || state.equals("53300")) {
                     return Optional.of(committing ? COMMIT_UNKNOWN : CONNECTION);
                 }
                 if (state.equals("57014")) {

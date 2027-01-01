@@ -11,8 +11,10 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -21,9 +23,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import testsupport.ProbeControllers;
 
 /** E19. DB를 일시 정지하거나 끄면 4초 안에 503, 되살리면 앱을 재시작하지 않고 200. */
+@DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(ProbeControllers.class)
 class DatabaseOutageTest {
+
+    @AfterAll
+    static void stopDatabase() {
+        POSTGRES.stop();
+    }
 
     private static final int DB_PORT = freePort();
 

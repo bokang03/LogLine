@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- 블로그 주소의 화면 틀. 스크립트를 넣지 않는다. -->
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title}">LogLine</title>
+  <link rel="stylesheet" th:href="@{/css/blog.css}">
+</head>
+<body>
+<header th:fragment="header" class="ll-header">
+  <a th:href="@{/}">LogLine</a>
+  <a class="ll-report" th:href="@{${appUrl} + '/reports/new'(target=${reportTarget})}">신고</a>
+</header>
+<footer th:fragment="footer" class="ll-footer">
+  <a class="ll-report" th:href="@{${appUrl} + '/reports/new'(target=${reportTarget})}">신고</a>
+</footer>
+</body>
+</html>

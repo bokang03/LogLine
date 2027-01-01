@@ -10,10 +10,12 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -28,10 +30,16 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 첫 화면, 오류 화면, 추적 ID, 로그, Flyway V1과 핵심 제약, DB 연결 설정. */
+@DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(ProbeControllers.class)
 @ExtendWith(OutputCaptureExtension.class)
 class WebAndSchemaTest {
+
+    @AfterAll
+    static void stopDatabase() {
+        POSTGRES.stop();
+    }
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");
 
@@ -61,13 +69,11 @@ class WebAndSchemaTest {
 
     @Test
     void firstPageOpensWithTraceId() throws Exception {
-        HttpResponse<String> response = AppTest.get(port, "/");
+        HttpResponse<String> response = AppTest.blog(port, "/");
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).contains("LogLine", "htmx-config");
+        assertThat(response.body()).contains("LogLine").doesNotContain("<script");
         assertThat(response.headers().firstValue("X-Trace-Id")).isPresent();
-        assertThat(AppTest.get(port, "/webjars/htmx.org/2.0.11/dist/htmx.min.js").statusCode()).isEqualTo(200);
-        assertThat(AppTest.get(port, "/css/app.css").statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -172,44 +178,51 @@ class WebAndSchemaTest {
     }
 
     @Test
-    void flywayAppliedV1ToEmptyPostgres() {
+    void flywayAppliedSchemaAndSynonymsToEmptyPostgres() {
         assertThat(jdbc.sql("SHOW server_version").query(String.class).single()).startsWith("18.7");
-        assertThat(jdbc.sql("SELECT version FROM flyway_schema_history WHERE success")
-                .query(String.class).list()).containsExactly("1");
+        assertThat(jdbc.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")
+                .query(String.class).list()).containsExactly("1", "2");
         assertThat(jdbc.sql("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'
                 """).query(String.class).list())
-                .containsExactlyInAnyOrder("users", "blogs", "posts_meta", "timelines", "timeline_exclusions",
-                        "consents", "synonyms", "reports", "post_blocks");
-        assertThat(jdbc.sql("SELECT count(*) FROM synonyms").query(Long.class).single()).isZero();
+                .containsExactlyInAnyOrder("users", "consents", "blogs", "retired_handles", "images", "posts",
+                        "post_drafts", "post_tags", "post_images", "object_deletions", "timelines",
+                        "timeline_exclusions", "synonyms", "reports");
+        assertThat(jdbc.sql("SELECT term FROM synonyms WHERE keyword = '여행' ORDER BY sort_order")
+                .query(String.class).list()).containsExactly("호캉스", "숙소", "항공권", "투어", "다녀왔");
+        assertThat(jdbc.sql("SELECT count(*) FROM synonyms").query(Long.class).single()).isEqualTo(21);
     }
 
+    /** 새 스키마에서는 블로그 주소가 하나뿐이고 한 사람에게 블로그가 하나다. */
     @Test
     @Transactional
-    void onlyOneVerifiedOwnerPerBlog() {
+    void oneOwnerPerHandle() {
         long first = user("owner-1");
-        long second = user("owner-2");
-        long pending = user("owner-3");
-        verifiedBlog(first);
-        // 인증 전 등록은 여러 명이 할 수 있다.
-        jdbc.sql("""
-                INSERT INTO blogs (user_id, platform, external_id, verification_code, code_expires_at)
-                VALUES (:user, 'VELOG', 'same', 'logline-abcdefghjk', now() + interval '1 hour')
-                """).param("user", pending).update();
+        blog(first, "same_handle");
 
-        assertThatThrownBy(() -> verifiedBlog(second))
-                .satisfies(e -> assertViolation(e, "23505", "uq_blogs_verified_owner"));
+        assertThatThrownBy(() -> blog(user("owner-2"), "same_handle"))
+                .satisfies(e -> assertViolation(e, "23505", "blogs_handle_key"));
     }
 
     @Test
     @Transactional
-    void blockedTimelineCannotBeShared() {
-        long user = user("timeline-owner");
+    void oneBlogPerUser() {
+        long owner = user("owner-1");
+        blog(owner, "first_blog");
+
+        assertThatThrownBy(() -> blog(owner, "second_blog"))
+                .satisfies(e -> assertViolation(e, "23505", "blogs_user_id_key"));
+    }
+
+    @Test
+    @Transactional
+    void suspendedTimelineCannotBeShared() {
+        long blog = blog(user("timeline-owner"), "timeline_blog");
         long timeline = jdbc.sql("""
-                INSERT INTO timelines (user_id, title, keywords_json, share_blocked_at)
-                VALUES (:user, '여행', '["여행"]', now()) RETURNING id
-                """).param("user", user).query(Long.class).single();
+                INSERT INTO timelines (blog_id, title, keywords_json, suspended_at, suspension_reason)
+                VALUES (:blog, '여행', '["여행"]', now(), '권리침해 신고가 인정되었어요') RETURNING id
+                """).param("blog", blog).query(Long.class).single();
 
         assertThatThrownBy(() -> jdbc.sql(
                         "UPDATE timelines SET visibility = 'UNLISTED', share_token = :token WHERE id = :id")
@@ -219,6 +232,34 @@ class WebAndSchemaTest {
                 .satisfies(e -> assertViolation(e, "23514", "timelines_check"));
     }
 
+    /** 이미지가 든 글이 있는 회원을 지운다(설계 2.3). 지연 외래 키가 없으면 실패한다. */
+    @Test
+    void deletingMemberRemovesPostsAndQueuesImageFiles() {
+        String key = "k".repeat(22);
+        long user = user("leaving-member");
+        long blog = blog(user, "leaving_blog");
+        long image = jdbc.sql("""
+                INSERT INTO images (blog_id, image_key, state, content_type, width, height, total_bytes)
+                VALUES (:blog, :key, 'READY', 'image/png', 10, 10, 100) RETURNING id
+                """).param("blog", blog).param("key", key).query(Long.class).single();
+        long post = jdbc.sql("INSERT INTO posts (blog_id, client_key, cover_image_id) "
+                        + "VALUES (:blog, gen_random_uuid(), :image) RETURNING id")
+                .param("blog", blog).param("image", image).query(Long.class).single();
+        jdbc.sql("INSERT INTO post_images (post_id, image_id, in_published, in_draft) VALUES (:post, :image, false, true)")
+                .param("post", post).param("image", image).update();
+
+        jdbc.sql("DELETE FROM users WHERE id = :id").param("id", user).update();
+
+        assertThat(count("posts WHERE blog_id = " + blog)).isZero();
+        assertThat(count("images WHERE blog_id = " + blog)).isZero();
+        assertThat(count("post_images WHERE post_id = " + post)).isZero();
+        assertThat(jdbc.sql("SELECT image_key FROM object_deletions").query(String.class).list()).contains(key);
+    }
+
+    private long count(String from) {
+        return jdbc.sql("SELECT count(*) FROM " + from).query(Long.class).single();
+    }
+
     private long user(String socialId) {
         return jdbc.sql("""
                 INSERT INTO users (social_provider, social_id, nickname)
@@ -226,11 +267,9 @@ class WebAndSchemaTest {
                 """).param("id", socialId).query(Long.class).single();
     }
 
-    private void verifiedBlog(long user) {
-        jdbc.sql("""
-                INSERT INTO blogs (user_id, platform, external_id, status, verified_at, next_sync_at)
-                VALUES (:user, 'VELOG', 'same', 'VERIFIED', now(), now())
-                """).param("user", user).update();
+    private long blog(long user, String handle) {
+        return jdbc.sql("INSERT INTO blogs (user_id, handle, name) VALUES (:user, :handle, '블로그') RETURNING id")
+                .param("user", user).param("handle", handle).query(Long.class).single();
     }
 
     private static void assertViolation(Throwable error, String sqlState, String constraint) {

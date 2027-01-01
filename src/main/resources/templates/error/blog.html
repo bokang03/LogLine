@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{blog/layout :: head('LogLine - 오류')}"></head>
+<body>
+<header th:replace="~{blog/layout :: header}"></header>
+<main class="ll-page">
+  <div th:replace="~{error/fragment :: error}"></div>
+  <p><a th:href="@{/}">첫 화면으로</a></p>
+</main>
+<footer th:replace="~{blog/layout :: footer}"></footer>
+</body>
+</html>

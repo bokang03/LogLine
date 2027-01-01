@@ -1,12 +1,17 @@
 package com.logline.common.config;
 
 import com.zaxxer.hikari.HikariDataSource;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import javax.sql.DataSource;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
+import org.springframework.boot.flyway.autoconfigure.FlywayProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.util.StringUtils;
 
 /**
  * Flyway는 연결 풀을 쓰지 않고 따로 접속한다. 오래 걸리는 스키마 변경이 끊기지 않도록
@@ -18,9 +23,10 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class MigrationConnection {
 
     @Bean
-    FlywayConfigurationCustomizer migrationConnectionWithoutQueryLimit() {
+    FlywayConfigurationCustomizer migrationConnectionWithoutQueryLimit(DataSource dataSource, FlywayProperties flyway) {
+        // configuration.getDataSource()는 Docker Compose로 켜면 풀이 아니므로 애플리케이션의 풀을 직접 받는다.
         return configuration -> {
-            DataSource dataSource = configuration.getDataSource();
+            rejectSeparateConnection(flyway);
             if (!(dataSource instanceof HikariDataSource pool)) {
                 throw new IllegalStateException("Flyway 연결 설정을 만들 수 없는 DataSource입니다.");
             }
@@ -37,5 +43,23 @@ class MigrationConnection {
             migration.setConnectionProperties(properties);
             configuration.dataSource(migration);
         };
+    }
+
+    /**
+     * 스키마 변경 전용 접속은 지원하지 않는다. 조용히 무시하면 지정한 곳이 아닌 DB에 적용되므로
+     * 시작을 멈춘다. 값은 메시지에 넣지 않는다.
+     */
+    private static void rejectSeparateConnection(FlywayProperties flyway) {
+        Map<String, String> settings = new LinkedHashMap<>();
+        settings.put("spring.flyway.url", flyway.getUrl());
+        settings.put("spring.flyway.user", flyway.getUser());
+        settings.put("spring.flyway.password", flyway.getPassword());
+        List<String> present = settings.entrySet().stream()
+                .filter(entry -> StringUtils.hasText(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .toList();
+        if (!present.isEmpty()) {
+            throw new IllegalStateException("지원하지 않는 설정입니다: " + String.join(", ", present));
+        }
     }
 }

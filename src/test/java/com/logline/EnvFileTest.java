@@ -59,7 +59,15 @@ class EnvFileTest {
     private static Map<String, String> settings() {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("LOGLINE_BASE_URL", "https://" + MARK + ".test");
+        values.put("LOGLINE_APP_URL", "https://app." + MARK + ".test");
         values.put("LOGLINE_CONTACT", MARK + "-contact");
+        values.put("LOGLINE_SIGNING_KEY", java.util.Base64.getEncoder()
+                .encodeToString((MARK + "-signing-key-32-bytes-or-more").getBytes(StandardCharsets.UTF_8)));
+        values.put("LOGLINE_S3_ENDPOINT", "https://storage." + MARK + ".test");
+        values.put("LOGLINE_S3_REGION", MARK + "-region");
+        values.put("LOGLINE_S3_BUCKET", MARK + "-bucket");
+        values.put("LOGLINE_S3_ACCESS_KEY", MARK + "-access");
+        values.put("LOGLINE_S3_SECRET_KEY", MARK + "-secret");
         values.put("LOGLINE_DB_URL", "jdbc:postgresql://127.0.0.1:1/none");
         values.put("LOGLINE_DB_USERNAME", MARK + "-user");
         values.put("LOGLINE_DB_PASSWORD", MARK + "-password");

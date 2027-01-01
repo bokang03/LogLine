@@ -7,6 +7,7 @@ public enum ErrorCode {
 
     INVALID_INPUT(HttpStatus.UNPROCESSABLE_CONTENT, "입력한 내용을 확인해 주세요."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "페이지를 찾을 수 없어요."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
     SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "잠시 점검 중이에요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "문제가 생겼어요. 아래 추적 ID와 함께 알려 주세요.");
 

@@ -1,2 +1,2 @@
-/** 가입, 로그인, 탈퇴, 동의. */
+/** 로그인, 가입, 동의, 탈퇴. */
 package com.logline.account;

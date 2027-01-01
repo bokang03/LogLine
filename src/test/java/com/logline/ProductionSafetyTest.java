@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -61,6 +62,27 @@ class ProductionSafetyTest {
         arguments.add("--logline.base-url=http://logline.test");
 
         assertThatThrownBy(() -> start(arguments)).hasStackTraceContaining("https");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "logline.app-url, http://app.logline.test, LOGLINE_APP_URL",
+        "logline.app-url, https://logline.test, 호스트가 달라야",
+        "logline.app-url, https://LOGLINE.test:8443, 호스트가 달라야",
+        "logline.signing-key, c2hvcnQ=, LOGLINE_SIGNING_KEY",
+        "logline.signing-key, not-base64!, LOGLINE_SIGNING_KEY",
+        "logline.s3.endpoint, storage.logline.test, LOGLINE_S3_ENDPOINT",
+        "logline.base-url, https://logline.test/blog, LOGLINE_BASE_URL",
+        "logline.base-url, https://logline.test., LOGLINE_BASE_URL",
+        "logline.base-url, https://user@logline.test, LOGLINE_BASE_URL",
+        "logline.app-url, https://app.logline.test?a=1, LOGLINE_APP_URL",
+        "logline.app-url, https://app.logline.test#part, LOGLINE_APP_URL"
+    })
+    void doesNotStartWithInvalidValue(String name, String value, String message) {
+        List<String> arguments = without(name);
+        arguments.add("--" + name + "=" + value);
+
+        assertThatThrownBy(() -> start(arguments)).hasStackTraceContaining(message);
     }
 
     @Test

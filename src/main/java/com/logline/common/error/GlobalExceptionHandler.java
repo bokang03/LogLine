@@ -9,7 +9,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.servlet.ModelAndView;
 
 @ControllerAdvice
 class GlobalExceptionHandler {
@@ -17,9 +16,7 @@ class GlobalExceptionHandler {
     private static final String RETRY_AFTER_SECONDS = "30";
 
     @ExceptionHandler(Exception.class)
-    ModelAndView handle(Exception error, HttpServletRequest request, HttpServletResponse response) {
-        response.setContentType(ErrorPages.contentType());
-
+    Object handle(Exception error, HttpServletRequest request, HttpServletResponse response) {
         Optional<DatabaseFailure> database = DatabaseFailure.of(error);
         if (database.isPresent()) {
             ErrorCode code = ErrorCode.SERVICE_UNAVAILABLE;

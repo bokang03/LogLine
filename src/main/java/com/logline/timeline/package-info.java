@@ -1,2 +1,2 @@
-/** 키워드, 점수, 조회, 공유. */
+/** 키워드, 점수, 공유. */
 package com.logline.timeline;

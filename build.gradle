@@ -45,6 +45,9 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.testcontainers:testcontainers-postgresql:2.0.5'
+    testImplementation 'org.testcontainers:testcontainers-selenium:2.0.5'
+    testImplementation 'org.seleniumhq.selenium:selenium-remote-driver'
+    testImplementation 'org.seleniumhq.selenium:selenium-chrome-driver'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -86,6 +89,8 @@ tasks.named('bootRun') {
 tasks.named('test') {
     dependsOn checkDocker, tasks.named('bootJar')
     useJUnitPlatform()
+    // 시험이 Host 헤더를 직접 정할 수 있게 한다.
+    systemProperty 'jdk.httpclient.allowRestrictedHeaders', 'host'
     // 저장소 폴더의 실제 .env를 테스트가 읽지 않도록 빈 폴더에서 실행한다.
     def testDirectory = layout.buildDirectory.dir('test-work').get().asFile
     workingDir = testDirectory
