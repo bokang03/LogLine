@@ -1,0 +1,58 @@
+// npm 명령을 Gradle 작업으로 연결한다. 입력이 그대로면 건너뛴다.
+plugins {
+    id 'base'
+}
+
+def windows = System.getProperty('os.name').toLowerCase().contains('windows')
+def npm = { List<String> arguments -> (windows ? ['cmd', '/c', 'npm'] : ['npm']) + arguments }
+
+def checkNode = tasks.register('checkNode') {
+    description = 'Node 24.15 이상이 있는지 확인한다.'
+    def version = providers.exec {
+        commandLine 'node', '--version'
+        ignoreExitValue = true
+    }.standardOutput.asText
+    doLast {
+        def found = ''
+        try {
+            found = version.get().trim()
+        } catch (Exception ignored) {
+            // node 명령 자체가 없는 경우
+        }
+        def parts = found.replaceFirst('^v', '').tokenize('.')
+        def major = parts.size() > 1 ? parts[0].toInteger() : 0
+        if (major < 24 || (major == 24 && parts[1].toInteger() < 15)) {
+            throw new GradleException('Node 24.15 이상이 필요합니다')
+        }
+    }
+}
+
+def npmCi = tasks.register('npmCi', Exec) {
+    dependsOn checkNode
+    inputs.files 'package.json', 'package-lock.json'
+    // node_modules 전체 대신 npm이 마지막에 쓰는 파일로 설치 여부를 판단한다.
+    outputs.file 'node_modules/.package-lock.json'
+    commandLine npm(['ci', '--no-audit', '--no-fund'])
+}
+
+def sources = files('src', 'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts')
+
+def npmTest = tasks.register('npmTest', Exec) {
+    dependsOn npmCi
+    inputs.files sources
+    def done = layout.buildDirectory.file('npm-test.done')
+    outputs.file done
+    commandLine npm(['test'])
+    doLast { done.get().asFile.text = 'ok' }
+}
+
+def npmBuild = tasks.register('npmBuild', Exec) {
+    dependsOn npmCi
+    inputs.files sources
+    outputs.dir layout.buildDirectory.dir('app')
+    commandLine npm(['run', 'build'])
+}
+
+tasks.named('check') {
+    dependsOn npmTest, npmBuild
+}

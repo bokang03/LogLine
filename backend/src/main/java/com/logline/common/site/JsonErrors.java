@@ -1,4 +1,4 @@
-package com.logline.common.error;
+package com.logline.common.site;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -10,5 +10,5 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface JsonErrors {
 
-    String ATTRIBUTE = "com.logline.common.error.JsonErrors";
+    String ATTRIBUTE = "com.logline.common.site.JsonErrors";
 }

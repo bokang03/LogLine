@@ -44,6 +44,7 @@ dependencies {
     testAndDevelopmentOnly 'org.springframework.boot:spring-boot-docker-compose'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'com.tngtech.archunit:archunit:1.5.1'
     testImplementation 'org.testcontainers:testcontainers-postgresql:2.0.5'
     testImplementation 'org.testcontainers:testcontainers-selenium:2.0.5'
     testImplementation 'org.seleniumhq.selenium:selenium-remote-driver'
@@ -86,6 +87,17 @@ tasks.named('bootRun') {
     systemProperty 'spring.profiles.active', 'local'
     // .env, compose.yaml, .local/은 저장소 맨 위에 있다.
     workingDir = rootDir
+    // 화면 파일 감시 프로세스(local의 FrontendWatch)를 켠다.
+    dependsOn ':frontend:npmCi'
+    systemProperty 'logline.dev.frontend', rootProject.file('frontend').absolutePath
+}
+
+// React 결과물을 배포 파일의 app/에 넣는다.
+tasks.named('bootJar') {
+    dependsOn ':frontend:npmBuild'
+    into('BOOT-INF/classes/app') {
+        from rootProject.file('frontend/build/app')
+    }
 }
 
 tasks.named('test') {

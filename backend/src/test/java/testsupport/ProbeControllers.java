@@ -1,7 +1,7 @@
 package testsupport;
 
 import java.util.Map;
-import com.logline.common.error.JsonErrors;
+import com.logline.common.site.JsonErrors;
 import com.logline.common.site.OnSite;
 import com.logline.common.site.Site;
 import jakarta.servlet.http.HttpServletRequest;

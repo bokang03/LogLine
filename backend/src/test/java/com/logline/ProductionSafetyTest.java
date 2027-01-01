@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -114,6 +116,22 @@ class ProductionSafetyTest {
         assertThat(localFiles()).contains("com/logline/dev/LocalEnvironment.class", "application-local.yml");
     }
 
+    /** E25. React 결과물이 app/에 있고, 인라인 스크립트 없이 해시가 붙은 JS를 가리킨다. */
+    @Test
+    void bootJarContainsTheReactBuild() throws IOException {
+        try (JarFile jar = new JarFile(bootJar().toFile())) {
+            JarEntry index = jar.getJarEntry("BOOT-INF/classes/app/index.html");
+            assertThat(index).isNotNull();
+            String html = new String(jar.getInputStream(index).readAllBytes(), StandardCharsets.UTF_8);
+            Matcher script = Pattern.compile("<script[^>]*\\ssrc=\"/(assets/app/index-[\\w-]{8}\\.js)\"[^>]*></script>")
+                    .matcher(html);
+
+            assertThat(script.find()).as(html).isTrue();
+            assertThat(jar.getJarEntry("BOOT-INF/classes/app/" + script.group(1))).isNotNull();
+            assertThat(html.split("<script", -1)).as("script 태그는 하나").hasSize(2);
+        }
+    }
+
     @Test
     void inspectionCatchesDevelopmentFiles(@TempDir Path directory) throws IOException {
         List<String> planted = List.of(
@@ -121,7 +139,10 @@ class ProductionSafetyTest {
                 "BOOT-INF/classes/templates/dev/login.html",
                 "BOOT-INF/classes/application-local.yml",
                 "BOOT-INF/lib/spring-boot-docker-compose-4.2.1.jar",
-                "BOOT-INF/classes/.env");
+                "BOOT-INF/classes/.env",
+                "BOOT-INF/classes/app/node_modules/react/index.js",
+                "BOOT-INF/classes/app/assets/app/index-abcdefgh.js.map",
+                "BOOT-INF/classes/app/src/App.tsx");
         Path jar = directory.resolve("planted.jar");
         try (OutputStream file = Files.newOutputStream(jar); JarOutputStream out = new JarOutputStream(file)) {
             for (String name : planted) {
@@ -147,6 +168,8 @@ class ProductionSafetyTest {
                             return name.startsWith("BOOT-INF/lib/spring-boot-docker-compose");
                         }
                         return name.contains("/dev/")
+                                || name.contains("node_modules/")
+                                || name.matches(".*\\.(map|ts|tsx)")
                                 || name.substring(name.lastIndexOf('/') + 1).startsWith(".env")
                                 || localFiles.contains(name.replaceFirst("^BOOT-INF/classes/", ""));
                     })

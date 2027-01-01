@@ -1,5 +1,6 @@
 package com.logline.common.error;
 
+import com.logline.common.site.JsonErrors;
 import com.logline.common.site.Site;
 import com.logline.common.trace.TraceIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
