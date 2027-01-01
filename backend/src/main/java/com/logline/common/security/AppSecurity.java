@@ -16,12 +16,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
 import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenDecoderFactory;
@@ -115,6 +120,12 @@ class AppSecurity {
         return new RateLimiter(120, 10_000, Clock.systemUTC());
     }
 
+    /** 설계 3.3. 로그인 시작은 IP마다 1분 30회. */
+    @Bean
+    LoginStartLimit loginStartLimit() {
+        return new LoginStartLimit(new RateLimiter(30, 10_000, Clock.systemUTC()));
+    }
+
     /** 키가 있는 제공자만 등록한다. 운영은 키가 없으면 시작하지 않는다(RequiredSettingsCheck). */
     @Bean
     ClientRegistrationRepository clientRegistrations(Environment environment, SiteAddresses addresses,
@@ -174,7 +185,9 @@ class AppSecurity {
                     .restOperations(rest)
                     .build();
             decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                    new JwtTimestampValidator(), new OidcIdTokenValidator(registration)));
+                    new JwtTimestampValidator(), new OidcIdTokenValidator(registration),
+                    // 빈 sub로는 로그인한 사람을 만들 수 없어 500이 된다. 토큰 오류로 거절한다.
+                    new JwtClaimValidator<String>("sub", sub -> sub != null && !sub.isBlank())));
             decoder.setClaimSetConverter(
                     new ClaimTypeConverter(OidcIdTokenDecoderFactory.createDefaultClaimTypeConverters()));
             return decoder;
@@ -198,8 +211,16 @@ class AppSecurity {
                 .configureMessageConverters(converters -> converters
                         .addCustomConverter(new FormHttpMessageConverter())
                         .addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter()))
-                .defaultStatusHandler(HttpStatusCode::isError, (request, response) ->
-                        errors.handleError(request.getURI(), request.getMethod(), response))
+                .defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {
+                    // 본문과 상관없이 제공자 장애와 클라이언트 인증 오류를 알아볼 수 있게 한다.
+                    if (response.getStatusCode().is5xxServerError()) {
+                        throw new OAuth2AuthorizationException(new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR));
+                    }
+                    if (response.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
+                        throw new OAuth2AuthorizationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_CLIENT));
+                    }
+                    errors.handleError(request.getURI(), request.getMethod(), response);
+                })
                 .build());
         return client;
     }
@@ -208,7 +229,7 @@ class AppSecurity {
     SecurityFilterChain app(HttpSecurity http, SiteAddresses addresses, SecurityContextRepository contexts,
             HttpSessionCsrfTokenRepository tokens, CsrfTokenRequestHandler tokenHandler,
             ClientRegistrationRepository registrations, ObjectProvider<MemberDirectory> directory,
-            LoginSession loginSession) throws Exception {
+            LoginSession loginSession, LoginStartLimit loginStarts) throws Exception {
         MemberDirectory members = directory.getObject();
         SocialLoginHandlers login = new SocialLoginHandlers(members, loginSession);
         http.securityMatcher(request -> Site.of(request) == Site.APP)
@@ -236,6 +257,9 @@ class AppSecurity {
                 .addFilterAfter(new MemberExistsFilter(members), CsrfFilter.class)
                 .addFilterBefore(
                         new UnavailableProviderFilter(((Registrations) registrations).byId().keySet()),
+                        OAuth2AuthorizationRequestRedirectFilter.class)
+                // 알 수 없는 제공자와 키 없는 제공자를 거른 뒤, 세션이 만들어지기 전이다.
+                .addFilterBefore(new LoginStartFilter(loginStarts.limiter()),
                         OAuth2AuthorizationRequestRedirectFilter.class);
         return http.build();
     }

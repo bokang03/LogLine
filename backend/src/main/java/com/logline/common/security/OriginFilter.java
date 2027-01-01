@@ -27,6 +27,12 @@ class OriginFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
+        // 토큰은 세션에 있으므로 세션 없는 변경 요청은 맞을 수 없다. CsrfFilter까지 보내면 거절하면서도
+        // 새 토큰을 담을 세션을 만들어, 누구나 요청 수만큼 세션을 만들 수 있다.
+        if (!SAFE.contains(request.getMethod()) && request.getSession(false) == null) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
         chain.doFilter(request, response);
     }
 }

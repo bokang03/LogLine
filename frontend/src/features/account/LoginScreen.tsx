@@ -15,6 +15,7 @@ export function LoginScreen() {
     <>
       <h1>로그인</h1>
       {query.get('error') === 'LOGIN_FAILED' && <p role="alert">지금 로그인할 수 없어요.</p>}
+      {query.get('error') === 'CANCELLED' && <p role="status">로그인을 취소했어요.</p>}
       <p>
         <a href="/oauth2/authorization/kakao">카카오로 로그인</a>
       </p>

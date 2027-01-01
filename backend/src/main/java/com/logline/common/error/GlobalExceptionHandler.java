@@ -36,8 +36,20 @@ class GlobalExceptionHandler {
         if (database.isPresent()) {
             ErrorCode code = database.get().code();
             response.setHeader(HttpHeaders.RETRY_AFTER, database.get().retryAfterSeconds());
-            ErrorPages.alert(request, code, database.get().event(), error);
+            // 잠금 충돌은 다시 시도하면 되는 정상적인 경합이라 운영자를 부르지 않는다.
+            if (database.get() == DatabaseFailure.BUSY) {
+                ErrorPages.note(request, code, database.get().event());
+            } else {
+                ErrorPages.alert(request, code, database.get().event(), error);
+            }
             return ErrorPages.render(request, code.status(), code, database.get().message());
+        }
+
+        if (SessionLimit.reached(error)) {
+            ErrorCode code = ErrorCode.SERVICE_UNAVAILABLE;
+            response.setHeader(HttpHeaders.RETRY_AFTER, "30");
+            SessionLimit.report();
+            return ErrorPages.render(request, code.status(), code, code.message());
         }
 
         // 없는 주소, 지원하지 않는 메서드처럼 Spring MVC가 상태를 정한 4xx

@@ -2,6 +2,7 @@ package com.logline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.logline.common.security.LoginStartLimit;
 import com.logline.common.security.RateLimiter;
 import com.logline.common.security.SocialProviders;
 import jakarta.servlet.http.HttpSession;
@@ -69,7 +70,17 @@ abstract class AccountTestBase {
         @Bean
         @Primary
         RateLimiter testRateLimiter() {
-            Clock clock = new Clock() {
+            return new RateLimiter(120, 10_000, testClock());
+        }
+
+        @Bean
+        @Primary
+        LoginStartLimit testLoginStartLimit() {
+            return new LoginStartLimit(new RateLimiter(30, 10_000, testClock()));
+        }
+
+        private static Clock testClock() {
+            return new Clock() {
                 @Override
                 public ZoneId getZone() {
                     return ZoneOffset.UTC;
@@ -85,7 +96,6 @@ abstract class AccountTestBase {
                     return Instant.now().plusMillis(CLOCK_OFFSET.get());
                 }
             };
-            return new RateLimiter(120, 10_000, clock);
         }
 
         @Bean

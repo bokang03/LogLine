@@ -243,6 +243,8 @@ test('로그아웃하면 로그인 화면으로 가고, 요청이 401이어도 �
   expect(router.state.location.pathname).toBe('/login');
   expect(calls.find((call) => call.method === 'DELETE')!.token).toBe('t');
   cleanup();
+  // 여기부터는 새로 연 페이지다.
+  resetCsrfToken();
 
   server({
     'GET /api/session': [session(sessions.member, 't'), session(sessions.anonymous, 'u')],

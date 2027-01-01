@@ -17,11 +17,18 @@ export function errorMessage(error: ApiError): string {
 
 /** 같은 요청을 다시 보내면 나아질 수 있는 오류 */
 export function canRetry(error: ApiError): boolean {
+  if (error.kind === 'blocked') {
+    return false;
+  }
   return error.kind !== 'api' || error.status === 429 || (error.status ?? 0) >= 500;
 }
 
 export function ErrorNotice({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
   const wait = useCountdown(error.status === 429 ? (error.retryAfterSeconds ?? 0) : 0, error);
+  // 계정이 바뀐 안내는 화면 위에 한 번만 보여준다(Frame).
+  if (error.kind === 'blocked') {
+    return null;
+  }
   return (
     <div role="alert" className="error">
       <p>{errorMessage(error)}</p>

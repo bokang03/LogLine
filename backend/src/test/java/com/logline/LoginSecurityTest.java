@@ -46,7 +46,8 @@ class LoginSecurityTest extends AccountTestBase {
         ApiClient client = client();
         Started started = start(client, "kakao");
 
-        notLoggedIn(client, callback(client, "kakao", "error=access_denied&state=" + started.state()), "/login");
+        notLoggedIn(client, callback(client, "kakao", "error=access_denied&state=" + started.state()),
+                "/login?error=CANCELLED");
     }
 
     @Test

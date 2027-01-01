@@ -1,49 +1,97 @@
 package com.logline.common.security;
 
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HexFormat;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
- * 1분 단위의 횟수 제한. 메모리에 두며 저장하는 키 수에 상한이 있다.
- * 상한을 넘으면 가장 오래 쓰지 않은 키를 지우므로 그 키의 횟수는 다시 0부터다.
+ * 1분 단위의 횟수 제한(설계 6장). 메모리에 두며 저장하는 키 수에 상한이 있다.
+ * IPv6는 앞 64비트를 한 키로 묶는다. 자리가 없으면 창이 끝난 키만 지우고, 그래도 없으면 새 키들을
+ * 공용 키 하나(제한값의 10배)로 함께 센다. 살아 있는 키를 버리면 제한이 풀리기 때문이다.
  */
 public final class RateLimiter {
 
     private static final long WINDOW_MILLIS = Duration.ofMinutes(1).toMillis();
+    private static final int SHARED_FACTOR = 10;
 
     private record Window(long start, int count) {
     }
 
     private final int limit;
+    private final int maxKeys;
     private final Clock clock;
-    private final Map<String, Window> windows;
+    /** 창을 시작한 차례로 둔다. 창의 길이가 같으므로 끝난 키는 앞에 모여 있어 전체를 훑지 않는다. */
+    private final LinkedHashMap<String, Window> windows = new LinkedHashMap<>();
+    private Window shared;
 
     public RateLimiter(int limit, int maxKeys, Clock clock) {
         this.limit = limit;
+        this.maxKeys = maxKeys;
         this.clock = clock;
-        this.windows = new LinkedHashMap<>(16, 0.75f, true) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, Window> eldest) {
-                return size() > maxKeys;
-            }
-        };
     }
 
     /** 허용하면 0, 넘었으면 다시 시도할 수 있을 때까지의 초. */
-    public synchronized long tryAcquire(String key) {
+    public synchronized long tryAcquire(String address) {
+        String key = key(address);
         long now = clock.millis();
         Window window = windows.get(key);
-        if (window == null || now - window.start() >= WINDOW_MILLIS) {
+        if (window != null && !ended(window, now)) {
+            if (window.count() >= limit) {
+                return wait(window, now);
+            }
+            windows.put(key, new Window(window.start(), window.count() + 1));
+            return 0;
+        }
+        // 창이 끝난 키는 지웠다가 다시 넣어야 차례가 맨 뒤가 된다.
+        windows.remove(key);
+        if (windows.size() >= maxKeys) {
+            removeEnded(now);
+        }
+        if (windows.size() < maxKeys) {
             windows.put(key, new Window(now, 1));
             return 0;
         }
-        if (window.count() >= limit) {
-            return Math.max(1, (window.start() + WINDOW_MILLIS - now + 999) / 1000);
+        if (shared == null || ended(shared, now)) {
+            shared = new Window(now, 1);
+            return 0;
         }
-        windows.put(key, new Window(window.start(), window.count() + 1));
+        if (shared.count() >= (long) limit * SHARED_FACTOR) {
+            return wait(shared, now);
+        }
+        shared = new Window(shared.start(), shared.count() + 1);
         return 0;
+    }
+
+    private void removeEnded(long now) {
+        Iterator<Window> oldest = windows.values().iterator();
+        while (oldest.hasNext() && ended(oldest.next(), now)) {
+            oldest.remove();
+        }
+    }
+
+    private static boolean ended(Window window, long now) {
+        return now - window.start() >= WINDOW_MILLIS;
+    }
+
+    private static long wait(Window window, long now) {
+        return Math.max(1, (window.start() + WINDOW_MILLIS - now + 999) / 1000);
+    }
+
+    /** IPv4가 IPv6 표기(::ffff:)로 와도 IPv4가 된다. 주소를 찾아보지(DNS) 않는다. */
+    private static String key(String address) {
+        int zone = address.indexOf('%');
+        try {
+            InetAddress parsed = InetAddress.ofLiteral(zone < 0 ? address : address.substring(0, zone));
+            return parsed instanceof Inet6Address
+                    ? HexFormat.of().formatHex(parsed.getAddress(), 0, 8) + "/64"
+                    : parsed.getHostAddress();
+        } catch (IllegalArgumentException notAnAddress) {
+            return address;
+        }
     }
 
     synchronized int size() {

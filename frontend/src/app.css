@@ -6,3 +6,4 @@ nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
 form p { margin: 0 0 1rem; }
 input:not([type='checkbox']), textarea { display: block; box-sizing: border-box; width: 100%; font: inherit; }
 .field-error { display: block; color: #b00020; }
+.account-changed { max-width: 40rem; margin: 1rem auto; color: #b00020; font-weight: bold; }
