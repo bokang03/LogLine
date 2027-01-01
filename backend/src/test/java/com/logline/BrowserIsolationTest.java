@@ -99,8 +99,9 @@ class BrowserIsolationTest {
                 EXTERNAL_REQUESTS.clear();
 
                 driver.get("http://" + APP_HOST + "/");
-                assertThat(driver.getCurrentUrl()).isEqualTo("http://" + APP_HOST + "/posts");
-                assertThat(driver.findElement(By.tagName("h1")).getText()).isEqualTo("내 글");
+                // 로그인하지 않았으므로 내 글을 거쳐 로그인 화면이 열린다.
+                assertThat(driver.findElement(By.tagName("h1")).getText()).isEqualTo("로그인");
+                assertThat(driver.getCurrentUrl()).isEqualTo("http://" + APP_HOST + "/login");
                 driver.get("http://" + BLOG_HOST + "/");
                 assertThat(driver.findElement(By.tagName("h1")).getText()).isEqualTo("LogLine");
 

@@ -45,7 +45,8 @@ server:
     max-http-form-post-size: 2MB
   servlet:
     session:
-      timeout: 12h
+      # 로그인하지 않았거나 가입 전인 세션. 회원은 로그인할 때 12시간으로 늘린다.
+      timeout: 30m
       tracking-modes: cookie
       cookie:
         # Domain을 붙이지 않는다. __Host- 이름은 Secure와 Path=/가 필요하다.
@@ -61,6 +62,7 @@ logline:
   base-url: ${LOGLINE_BASE_URL:}
   app-url: ${LOGLINE_APP_URL:}
   contact: ${LOGLINE_CONTACT:}
+  admin-accounts: ${LOGLINE_ADMIN_ACCOUNTS:}
   signing-key: ${LOGLINE_SIGNING_KEY:}
   s3:
     endpoint: ${LOGLINE_S3_ENDPOINT:}

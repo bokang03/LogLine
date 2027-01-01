@@ -44,6 +44,16 @@ public class SiteAddresses {
         return appOrigin;
     }
 
+    /** Origin 헤더가 작업 주소인지 본다. 브라우저는 기본 포트를 빼고 보낸다. */
+    public boolean isAppOrigin(String origin) {
+        if (origin == null) {
+            return false;
+        }
+        String scheme = appOrigin.substring(0, appOrigin.indexOf("://") + 3).toLowerCase(Locale.ROOT);
+        String value = origin.toLowerCase(Locale.ROOT);
+        return value.startsWith(scheme) && appHosts.contains(value.substring(scheme.length()));
+    }
+
     private static String origin(URI url) {
         return url.getScheme() + "://" + url.getRawAuthority();
     }

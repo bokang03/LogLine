@@ -1,5 +1,6 @@
 package com.logline.common.error;
 
+import com.logline.common.rule.InvalidField;
 import com.logline.common.site.Site;
 import com.logline.common.trace.TraceIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,19 +27,18 @@ final class ErrorPages {
     }
 
     static Object render(HttpServletRequest request, HttpStatusCode status, ErrorCode code, String message) {
-        return render(request, status, code, message, Map.of());
+        return render(request, status, code, message, Map.of(), List.of());
     }
 
     static Object render(HttpServletRequest request, HttpStatusCode status, ErrorCode code, String message,
-            Map<String, Object> details) {
+            Map<String, Object> details, List<InvalidField> fields) {
         String traceId = TraceIdFilter.traceId(request);
         if (Site.isApi(request)) {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("errorCode", code.name());
             body.put("message", message);
             body.put("traceId", traceId);
-            // 칸별 이유는 입력 검사가 생기는 작업에서 채운다.
-            body.put("fields", List.of());
+            body.put("fields", fields);
             body.put("details", details);
             return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(body);
         }

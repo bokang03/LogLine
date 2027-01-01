@@ -14,13 +14,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @ControllerAdvice
 class GlobalExceptionHandler {
 
-    private static final String RETRY_AFTER_SECONDS = "30";
-
     @ExceptionHandler(RuleViolation.class)
     Object rule(RuleViolation violation, HttpServletRequest request) {
         ErrorCode code = ErrorCode.of(violation.rule());
         ErrorPages.note(request, code, "rule_violation");
-        return ErrorPages.render(request, code.status(), code, code.message(), violation.details());
+        return ErrorPages.render(request, code.status(), code, code.message(), violation.details(),
+                violation.fields());
     }
 
     /** 해석할 수 없는 JSON과 형식이 틀린 값은 422다(설계 3.1). */
@@ -35,8 +34,8 @@ class GlobalExceptionHandler {
     Object handle(Exception error, HttpServletRequest request, HttpServletResponse response) {
         Optional<DatabaseFailure> database = DatabaseFailure.of(error);
         if (database.isPresent()) {
-            ErrorCode code = ErrorCode.SERVICE_UNAVAILABLE;
-            response.setHeader(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS);
+            ErrorCode code = database.get().code();
+            response.setHeader(HttpHeaders.RETRY_AFTER, database.get().retryAfterSeconds());
             ErrorPages.alert(request, code, database.get().event(), error);
             return ErrorPages.render(request, code.status(), code, database.get().message());
         }

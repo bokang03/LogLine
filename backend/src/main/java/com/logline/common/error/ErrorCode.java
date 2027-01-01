@@ -9,6 +9,7 @@ public enum ErrorCode {
     INVALID_INPUT(HttpStatus.UNPROCESSABLE_CONTENT, "입력한 내용을 확인해 주세요."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "페이지를 찾을 수 없어요."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청이에요."),
+    NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "지원하지 않는 요청이에요."),
     SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "잠시 점검 중이에요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "문제가 생겼어요. 아래 추적 ID와 함께 알려 주세요."),
     STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "이미지를 저장하지 못했어요. 글은 그대로 저장돼요."),
@@ -62,6 +63,11 @@ public enum ErrorCode {
     public static ErrorCode of(Rule rule) {
         return switch (rule) {
             case EDIT_CONFLICT -> EDIT_CONFLICT;
+            case INVALID_INPUT -> INVALID_INPUT;
+            case CONSENT_REQUIRED -> CONSENT_REQUIRED;
+            case HANDLE_RESERVED -> HANDLE_RESERVED;
+            case HANDLE_TAKEN -> HANDLE_TAKEN;
+            case ALREADY_MEMBER -> ALREADY_MEMBER;
         };
     }
 
@@ -72,6 +78,7 @@ public enum ErrorCode {
             case 403 -> CSRF_INVALID;
             case 404 -> NOT_FOUND;
             case 405 -> METHOD_NOT_ALLOWED;
+            case 406 -> NOT_ACCEPTABLE;
             case 413 -> PAYLOAD_TOO_LARGE;
             case 429 -> TOO_MANY_REQUESTS;
             case 503 -> SERVICE_UNAVAILABLE;

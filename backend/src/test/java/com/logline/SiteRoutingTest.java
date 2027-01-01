@@ -225,7 +225,11 @@ class SiteRoutingTest {
         check(APP_HEADERS, expect(303, "GET", APP_HOST, "/"));
         check(APP_HEADERS, expect(200, "GET", APP_HOST, "/posts"));
         check(APP_HEADERS, expect(404, "GET", APP_HOST, "/nothing"));
-        check(APP_HEADERS, expect(405, "POST", APP_HOST, "/posts"));
+        // 토큰 없는 변경 요청은 처리기를 찾기 전에 거부한다. 토큰이 있으면 405다.
+        check(APP_HEADERS, expect(403, "POST", APP_HOST, "/posts"));
+        HttpResponse<String> notAllowed = new ApiClient(port).write("POST", "/posts", null);
+        assertThat(notAllowed.statusCode()).isEqualTo(405);
+        check(APP_HEADERS, notAllowed);
         check(APP_HEADERS, expect(500, "GET", APP_HOST, "/test/boom"));
     }
 
@@ -234,7 +238,8 @@ class SiteRoutingTest {
         HttpResponse<String> response = expect(200, "GET", BLOG_HOST, "/test/blog/request",
                 "Cookie", "__Host-SESSION=abc; SESSION=def; JSESSIONID=ghi");
 
-        assertThat(response.body()).isEqualTo("cookies=0 session=false sessionId=null");
+        assertThat(response.body())
+                .isEqualTo("cookies=0 session=false sessionId=null header=null headers=false named=false");
         assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
     }
 

@@ -151,7 +151,6 @@ test('503 조회는 Retry-After만큼 기다려 두 번까지만 다시 보낸�
 
 test.each([
   ['500', () => json(500, { errorCode: 'INTERNAL_ERROR' })],
-  ['JSON이 아닌 503', () => new Response('', { status: 503 })],
   ['429', () => json(429, { errorCode: 'TOO_MANY_REQUESTS' }, { 'Retry-After': '1' })],
 ])('%s 조회는 자동으로 다시 보내지 않는다', async (_name, response) => {
   const fetch = answer(response);

@@ -10,6 +10,8 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.Collections;
+import java.util.Enumeration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -76,8 +78,27 @@ class SiteFilter extends OncePerRequestFilter {
     /** 블로그 주소에서는 쿠키가 와도 없는 것으로 보고, 세션을 읽거나 만들 수 없다. */
     private static final class AnonymousRequest extends HttpServletRequestWrapper {
 
+        private static final String COOKIE = "Cookie";
+
         AnonymousRequest(HttpServletRequest request) {
             super(request);
+        }
+
+        @Override
+        public String getHeader(String name) {
+            return COOKIE.equalsIgnoreCase(name) ? null : super.getHeader(name);
+        }
+
+        @Override
+        public Enumeration<String> getHeaders(String name) {
+            return COOKIE.equalsIgnoreCase(name) ? Collections.emptyEnumeration() : super.getHeaders(name);
+        }
+
+        @Override
+        public Enumeration<String> getHeaderNames() {
+            return Collections.enumeration(Collections.list(super.getHeaderNames()).stream()
+                    .filter(name -> !COOKIE.equalsIgnoreCase(name))
+                    .toList());
         }
 
         @Override

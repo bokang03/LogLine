@@ -70,7 +70,7 @@ class JarScreenTest {
                 try {
                     driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
                     driver.get("http://" + APP_HOST + "/posts");
-                    assertThat(driver.findElement(By.tagName("h1")).getText()).isEqualTo("내 글");
+                    assertThat(driver.findElement(By.tagName("h1")).getText()).isEqualTo("로그인");
                     // 스타일시트가 막히지 않고 적용됐다.
                     assertThat(driver.findElement(By.tagName("body")).getCssValue("line-height")).isNotEqualTo("normal");
                     driver.get("http://" + APP_HOST + "/posts/none/none");

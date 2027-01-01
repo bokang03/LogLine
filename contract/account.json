@@ -1,0 +1,6 @@
+{"provider": "KAKAO", "nickname": "홍길동", "handle": "hong_1", "joinedAt": "2027-01-01T00:00:00Z",
+  "consents": [
+    {"type": "TERMS", "version": "2027-01-01-draft", "agreedAt": "*"},
+    {"type": "PRIVACY", "version": "2027-01-01-draft", "agreedAt": "*"},
+    {"type": "AGE_14", "version": "2027-01-01-draft", "agreedAt": "*"}],
+  "usedBytes": 0, "quotaBytes": 1073741824}

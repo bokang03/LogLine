@@ -48,5 +48,45 @@
       "fields": [],
       "details": {}
     }
+  },
+  {
+    "status": 401,
+    "body": {
+      "errorCode": "LOGIN_REQUIRED",
+      "message": "로그인이 필요해요.",
+      "traceId": "00000000-0000-0000-0000-000000000000",
+      "fields": [],
+      "details": {}
+    }
+  },
+  {
+    "status": 403,
+    "body": {
+      "errorCode": "CSRF_INVALID",
+      "message": "요청을 확인하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.",
+      "traceId": "00000000-0000-0000-0000-000000000000",
+      "fields": [],
+      "details": {}
+    }
+  },
+  {
+    "status": 406,
+    "body": {
+      "errorCode": "NOT_ACCEPTABLE",
+      "message": "지원하지 않는 요청이에요.",
+      "traceId": "00000000-0000-0000-0000-000000000000",
+      "fields": [],
+      "details": {}
+    }
+  },
+  {
+    "status": 429,
+    "body": {
+      "errorCode": "TOO_MANY_REQUESTS",
+      "message": "요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.",
+      "traceId": "00000000-0000-0000-0000-000000000000",
+      "fields": [],
+      "details": {}
+    }
   }
 ]

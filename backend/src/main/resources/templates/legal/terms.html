@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- 내용을 바꾸면 common/legal/DocumentVersions의 버전도 바꾼다. -->
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{blog/layout :: head('이용약관 (초안)')}"></head>
+<body>
+<header th:replace="~{blog/layout :: header}"></header>
+<main class="ll-page">
+  <p><strong>초안</strong>이에요. 법률 문구는 아직 없어요. 서비스를 공개하기 전에 검토해서 확정해요. 버전 <span th:text="${version}"></span></p>
+  <h1>이용약관</h1>
+  <ul>
+    <li>만 14세 이상만 가입할 수 있어요.</li>
+    <li>카카오 계정과 구글 계정은 서로 연결하지 않아요. 계정 하나에 블로그 하나예요.</li>
+    <li>블로그 주소는 가입한 뒤에 바꿀 수 없고, 탈퇴한 주소는 다시 쓸 수 없어요.</li>
+    <li>신고를 받아 운영자가 인정하면 글, 타임라인, 블로그의 공개가 중단될 수 있어요. 이의가 있으면 서비스 연락처로 알려 주세요.</li>
+    <li>탈퇴하면 글과 이미지가 지워져요. 무엇을 언제 지우는지는 <a th:href="@{/privacy}">개인정보처리방침</a>에 적었어요.</li>
+  </ul>
+  <p>서비스 연락처: <span th:text="${contact}"></span></p>
+</main>
+<footer th:replace="~{blog/layout :: footer}"></footer>
+</body>
+</html>

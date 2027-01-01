@@ -3,6 +3,7 @@ package testsupport;
 import java.util.Map;
 import com.logline.common.rule.Rule;
 import com.logline.common.rule.RuleViolation;
+import com.logline.common.security.Access;
 import com.logline.common.site.OnSite;
 import com.logline.common.site.Site;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +34,7 @@ public class ProbeControllers {
 
     @RestController
     @OnSite(Site.APP)
+    @Access(Access.Level.PUBLIC)
     public static class Probe {
 
         private final JdbcClient jdbc;
@@ -167,7 +169,11 @@ public class ProbeControllers {
         String request(HttpServletRequest request) {
             return "cookies=" + (request.getCookies() == null ? 0 : request.getCookies().length)
                     + " session=" + (request.getSession(false) != null)
-                    + " sessionId=" + request.getRequestedSessionId();
+                    + " sessionId=" + request.getRequestedSessionId()
+                    + " header=" + request.getHeader("Cookie")
+                    + " headers=" + request.getHeaders("cookie").hasMoreElements()
+                    + " named=" + java.util.Collections.list(request.getHeaderNames()).stream()
+                            .anyMatch("Cookie"::equalsIgnoreCase);
         }
 
         /** 배포에 들어가는 화면 틀에 헤더를 덮으려는 스타일시트를 Shadow DOM 안에 넣는다. */

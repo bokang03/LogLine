@@ -34,18 +34,21 @@ public class AppScreen implements WebMvcConfigurer {
     private final String location;
     private final Resource file;
     private final String contact;
+    private final String blogUrl;
     private final Index fixed;
 
     AppScreen(
             @Value("${logline.screen.location}") String location,
             @Value("${logline.screen.reload:false}") boolean reload,
-            @Value("${logline.contact}") String contact) {
+            @Value("${logline.contact}") String contact,
+            SiteAddresses addresses) {
         // 상대 file: 경로는 절대 경로로 바꾼다. 폴더가 아직 없어도 끝의 /를 지킨다.
         this.location = location.startsWith("file:")
                 ? Path.of(location.substring(5)).toAbsolutePath().toUri().toString().replaceFirst("/?$", "/")
                 : location;
         this.file = new DefaultResourceLoader().getResource(this.location + "index.html");
         this.contact = contact;
+        this.blogUrl = addresses.blogOrigin();
         this.fixed = reload ? null : read().orElseThrow(() -> new IllegalStateException(
                 "화면 파일이 없어 시작할 수 없습니다: " + location + "index.html"));
     }
@@ -61,10 +64,13 @@ public class AppScreen implements WebMvcConfigurer {
                 return Optional.empty();
             }
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(bytes);
-            // <noscript>의 연락처는 설정값이라 보낼 때 넣는다(설계 3.10).
+            String version = HexFormat.of().formatHex(hash, 0, 6);
+            // 설정값과 버전은 보낼 때 넣는다. 버전의 해시는 넣기 전의 파일로 계산한다(설계 4.6).
             String html = new String(bytes, StandardCharsets.UTF_8)
+                    .replace("__LOGLINE_VERSION__", version)
+                    .replace("__LOGLINE_BLOG_URL__", HtmlUtils.htmlEscape(blogUrl, "UTF-8"))
                     .replace("__LOGLINE_CONTACT__", HtmlUtils.htmlEscape(contact, "UTF-8"));
-            return Optional.of(new Index(html, HexFormat.of().formatHex(hash, 0, 6)));
+            return Optional.of(new Index(html, version));
         } catch (IOException missing) {
             return Optional.empty();
         } catch (NoSuchAlgorithmException impossible) {

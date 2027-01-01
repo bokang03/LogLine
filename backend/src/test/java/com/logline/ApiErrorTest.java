@@ -6,9 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.servlet.Filter;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,13 +76,15 @@ class ApiErrorTest {
     @Test
     void unknownAddressIsNotFoundForEveryMethod() throws Exception {
         for (String method : new String[] {"GET", "POST", "PUT", "DELETE"}) {
-            matchesContract(404, AppTest.send(port, method, APP_HOST, "/api/nothing"));
+            matchesContract(404, method.equals("GET")
+                    ? new ApiClient(port).get("/api/nothing")
+                    : new ApiClient(port).write(method, "/api/nothing", null));
         }
     }
 
     @Test
     void unsupportedMethodNamesTheAllowedOnes() throws Exception {
-        HttpResponse<String> response = AppTest.send(port, "DELETE", APP_HOST, "/api/test/boom");
+        HttpResponse<String> response = new ApiClient(port).write("DELETE", "/api/test/boom", null);
 
         matchesContract(405, response);
         assertThat(response.headers().firstValue("Allow").orElseThrow()).contains("GET");
@@ -137,14 +136,22 @@ class ApiErrorTest {
         }
     }
 
+    /** 원래 경로만, 또는 정리한 경로만 /api/인 요청도 JSON이다(리뷰 3의 2.1). */
+    @Test
+    void encodedAndDottedApiPathsAnswerJson() throws Exception {
+        matchesContract(404, AppTest.get(port, "/%61pi/nothing"));
+        HttpResponse<String> rule = AppTest.get(port, "/%61pi/test/rule");
+        assertThat(rule.statusCode()).isEqualTo(409);
+        assertThat(rule.headers().firstValue("Content-Type").orElseThrow()).startsWith("application/json");
+        // 앱의 404이거나 보안 필터의 거절이다. 어느 쪽이든 JSON이어야 한다.
+        assertThat(AppTest.get(port, "/api/../posts").headers().firstValue("Content-Type").orElseThrow())
+                .startsWith("application/json");
+    }
+
     private HttpResponse<String> post(String type, String body) throws IOException, InterruptedException {
-        return HttpClient.newHttpClient().send(
-                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/test/echo"))
-                        .header("Host", APP_HOST)
-                        .header("Content-Type", type)
-                        .POST(HttpRequest.BodyPublishers.ofString(body))
-                        .build(),
-                HttpResponse.BodyHandlers.ofString());
+        ApiClient client = new ApiClient(port);
+        return client.send("POST", "/api/test/echo", body, "Content-Type", type,
+                "Origin", ApiClient.ORIGIN, "X-CSRF-TOKEN", client.token());
     }
 
     /** 추적 ID만 이번 값으로 바꾸면 예시와 같아야 한다. */

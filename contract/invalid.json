@@ -1,0 +1,7 @@
+{"errorCode": "INVALID_INPUT", "message": "입력한 내용을 확인해 주세요.",
+  "traceId": "00000000-0000-0000-0000-000000000000",
+  "fields": [
+    {"name": "nickname", "reason": "REQUIRED"},
+    {"name": "handle", "reason": "TOO_SHORT"},
+    {"name": "blogName", "reason": "TOO_LONG"}],
+  "details": {}}

@@ -1,0 +1,6 @@
+{
+  "anonymous": {"state": "ANONYMOUS", "csrfToken": "example-token", "signupProvider": null, "member": null},
+  "signup": {"state": "SIGNUP", "csrfToken": "example-token", "signupProvider": "KAKAO", "member": null},
+  "member": {"state": "MEMBER", "csrfToken": "example-token", "signupProvider": null,
+    "member": {"nickname": "홍길동", "handle": "hong_1", "blogUrl": "https://logline.test/@hong_1", "admin": false}}
+}

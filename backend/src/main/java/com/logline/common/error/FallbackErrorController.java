@@ -28,8 +28,8 @@ class FallbackErrorController implements ErrorController {
             // 필터에서 난 DB 장애도 처리기의 장애와 같이 답한다.
             var database = DatabaseFailure.of(cause);
             if (database.isPresent()) {
-                code = ErrorCode.SERVICE_UNAVAILABLE;
-                response.setHeader(HttpHeaders.RETRY_AFTER, "30");
+                code = database.get().code();
+                response.setHeader(HttpHeaders.RETRY_AFTER, database.get().retryAfterSeconds());
                 ErrorPages.alert(request, code, database.get().event(), cause);
                 return ErrorPages.render(request, code.status(), code, database.get().message());
             }

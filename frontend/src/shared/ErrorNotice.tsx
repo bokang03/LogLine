@@ -39,7 +39,7 @@ export function ErrorNotice({ error, onRetry }: { error: ApiError; onRetry?: () 
   );
 }
 
-function useCountdown(seconds: number, resetKey: unknown): number {
+export function useCountdown(seconds: number, resetKey: unknown): number {
   const [left, setLeft] = useState(seconds);
   useEffect(() => {
     setLeft(seconds);

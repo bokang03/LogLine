@@ -27,13 +27,37 @@ export const UPLOAD_TIMEOUT_MS = 60_000;
 
 export type RequestOptions = { method?: string; body?: unknown; timeoutMs?: number };
 
+// 세션 응답이 준 CSRF 토큰. 로그인과 가입 때 바뀌며 그 응답에 새 값이 들어 있다.
+let csrfToken: string | null = null;
+
+/** 시험에서만 쓴다. */
+export function resetCsrfToken(): void {
+  csrfToken = null;
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  try {
+    return await send<T>(path, options);
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === 'CSRF_INVALID')) {
+      throw error;
+    }
+    // 거부된 요청은 처리되지 않았으므로 토큰을 새로 받아 한 번만 다시 보내도 안전하다.
+    await send('/api/session', {});
+    return send<T>(path, options);
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const { method = 'GET', body, timeoutMs = body instanceof FormData ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
+  }
+  if (method !== 'GET' && csrfToken) {
+    headers['X-CSRF-TOKEN'] = csrfToken;
   }
   try {
     const response = await fetch(path, {
@@ -60,6 +84,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       throw invalid(response);
     }
     if (response.ok) {
+      const token = (json as { csrfToken?: unknown } | null)?.csrfToken;
+      if (typeof token === 'string') {
+        csrfToken = token;
+      }
       return json as T;
     }
     const failure = json as Partial<{
@@ -106,7 +134,15 @@ function invalid(response: Response): ApiError {
   );
 }
 
+/** 초 또는 날짜 형식의 Retry-After를 초로 바꾼다. */
 function retryAfter(response: Response): number | null {
   const value = response.headers.get('Retry-After');
-  return value && /^\d+$/.test(value) ? Number(value) : null;
+  if (!value) {
+    return null;
+  }
+  if (/^\d+$/.test(value)) {
+    return Number(value);
+  }
+  const until = Date.parse(value);
+  return Number.isNaN(until) ? null : Math.max(0, Math.ceil((until - Date.now()) / 1000));
 }
