@@ -19,6 +19,14 @@ spring:
           max-age: 365d
   main:
     banner-mode: "off"
+  servlet:
+    multipart:
+      # 로그인, 횟수, 임시 공간을 확인한 뒤에 본문의 파일을 읽는다(설계 5.1).
+      resolve-lazily: true
+      max-file-size: 10MB
+      max-request-size: 11MB
+      file-size-threshold: 0B
+      location: ${java.io.tmpdir}
   flyway:
     postgresql:
       # 기본값은 잠금용 연결을 트랜잭션 안에서 놀게 두어, 마이그레이션이 10초를 넘으면
@@ -43,6 +51,8 @@ server:
   forward-headers-strategy: none
   tomcat:
     max-http-form-post-size: 2MB
+    # 거절한 업로드의 남은 본문을 읽고 버려야 브라우저가 413을 받는다.
+    max-swallow-size: 12MB
   servlet:
     session:
       # 로그인하지 않았거나 가입 전인 세션. 회원은 로그인할 때 12시간으로 늘린다.

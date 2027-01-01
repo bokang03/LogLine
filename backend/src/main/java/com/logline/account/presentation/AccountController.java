@@ -1,5 +1,6 @@
 package com.logline.account.presentation;
 
+import com.logline.common.rule.Quota;
 import com.logline.account.application.SignUp;
 import com.logline.account.query.AccountQueries;
 import com.logline.common.rule.Rule;
@@ -40,8 +41,6 @@ class AccountController {
     }
 
     /** 계정마다 이미지 1GB */
-    private static final long QUOTA_BYTES = 1L << 30;
-
     private final SessionViews sessions;
     private final AccountQueries accounts;
     private final SignUp signUp;
@@ -92,7 +91,7 @@ class AccountController {
         long memberId = signUp.signUp(user.provider(), user.subject(), new SignUp.Command(body.nickname(),
                 body.handle(), body.blogName(), Boolean.TRUE.equals(body.terms()),
                 Boolean.TRUE.equals(body.privacy()), Boolean.TRUE.equals(body.age14())));
-        SessionUser member = SessionUser.member(memberId);
+        SessionUser member = SessionUser.member(memberId, body.handle());
         login.signIn(request, response, member);
         return sessions.of(request, member);
     }
@@ -103,6 +102,6 @@ class AccountController {
         AccountQueries.Profile profile = accounts.profile(memberId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         return new AccountView(profile.provider(), profile.nickname(), profile.handle(), profile.joinedAt(),
-                accounts.consents(memberId), profile.usedBytes(), QUOTA_BYTES);
+                accounts.consents(memberId), profile.usedBytes(), Quota.IMAGE_BYTES);
     }
 }

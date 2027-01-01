@@ -68,6 +68,13 @@ public enum ErrorCode {
             case HANDLE_RESERVED -> HANDLE_RESERVED;
             case HANDLE_TAKEN -> HANDLE_TAKEN;
             case ALREADY_MEMBER -> ALREADY_MEMBER;
+            case QUOTA_EXCEEDED -> QUOTA_EXCEEDED;
+            case IMAGE_UNSUPPORTED -> IMAGE_UNSUPPORTED;
+            case IMAGE_TOO_LARGE -> IMAGE_TOO_LARGE;
+            case PAYLOAD_TOO_LARGE -> PAYLOAD_TOO_LARGE;
+            case TOO_MANY_REQUESTS -> TOO_MANY_REQUESTS;
+            case STORAGE_UNAVAILABLE -> STORAGE_UNAVAILABLE;
+            case BUSY -> BUSY;
         };
     }
 

@@ -47,6 +47,7 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -253,6 +254,7 @@ class AppSecurity {
                         .tokenEndpoint(token -> token.accessTokenResponseClient(tokenClient()))
                         .successHandler(login::success)
                         .failureHandler(login::failure))
+                .addFilterAfter(new MemberHandle(), SecurityContextHolderFilter.class)
                 .addFilterBefore(new OriginFilter(addresses), CsrfFilter.class)
                 .addFilterAfter(new MemberExistsFilter(members), CsrfFilter.class)
                 .addFilterBefore(

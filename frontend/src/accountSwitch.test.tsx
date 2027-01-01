@@ -21,8 +21,11 @@ afterEach(() => {
   resetVersion();
 });
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const json = (status: number, body: unknown, handle?: string) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...(handle && { 'X-Member-Handle': handle }) },
+  });
 const refused = () => json(403, errors.find((example) => example.status === 403)!.body);
 const session = (body: object, token = 't') => () => json(200, { ...body, csrfToken: token });
 const saved = () => json(200, blog);
@@ -134,10 +137,43 @@ test('다른 계정이 된 뒤 저장을 두 번 눌러도 보내지 않고, 입
   expect(screen.getByRole('link', { name: `@${blog.handle}` })).toBeDefined();
 });
 
+test.each([
+  ['본문에 주소가 없는 목록', () => json(200, [{ title: '남의 글' }], 'someone_else')],
+  ['오류 응답', () => json(404, { errorCode: 'NOT_FOUND', message: 'x' }, 'someone_else')],
+  ['JSON이 아닌 응답', () => new Response('<p>', { status: 502, headers: { 'X-Member-Handle': 'someone_else' } })],
+])('다른 회원에게 답한 %s은 쓰지 않고 막는다', async (_name, answer) => {
+  const calls = server({
+    'GET /api/session': [session(sessions.member)],
+    'GET /api/posts': [answer],
+    'PUT /api/blog': [saved],
+  });
+  await request('/api/session');
+
+  expect(((await request('/api/posts').catch((e: ApiError) => e)) as ApiError).message).toBe(MESSAGE);
+  await put();
+
+  expect(writes(calls)).toEqual([]);
+});
+
+test('같은 회원의 응답, 가입과 로그아웃의 응답은 막지 않는다', async () => {
+  const mine = sessions.member.member.handle;
+  server({
+    'GET /api/session': [session(sessions.signup), () => json(200, sessions.anonymous)],
+    'POST /api/signup': [() => json(201, sessions.member, mine)],
+    'GET /api/posts': [() => json(200, [], mine)],
+    'DELETE /api/session': [() => new Response(null, { status: 204, headers: { 'X-Member-Handle': mine } })],
+  });
+  await request('/api/session');
+  await request('/api/signup', { method: 'POST', body: {} });
+  await expect(request('/api/posts')).resolves.toEqual([]);
+  await request('/api/session', { method: 'DELETE' });
+  await expect(request('/api/session')).resolves.toEqual(sessions.anonymous);
+});
+
 test('다시 읽은 블로그가 다른 계정의 것이면 화면에 넣지 않고 막는다', async () => {
   const calls = server({
     'GET /api/session': [session(sessions.member)],
-    'GET /api/blog': [saved, () => json(200, { ...blog, handle: 'someone_else', name: '남의 블로그' })],
+    'GET /api/blog': [saved, () => json(200, { ...blog, name: '남의 블로그' }, 'someone_else')],
     'PUT /api/blog': [saved],
   });
   const client = open('/blog/settings');

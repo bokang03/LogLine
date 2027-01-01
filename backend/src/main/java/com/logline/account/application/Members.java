@@ -3,6 +3,7 @@ package com.logline.account.application;
 import com.logline.account.domain.MemberRepository;
 import com.logline.account.domain.SocialIdentity;
 import com.logline.common.security.MemberDirectory;
+import com.logline.common.security.SessionUser;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -16,8 +17,9 @@ class Members implements MemberDirectory {
     }
 
     @Override
-    public Optional<Long> findMemberId(String provider, String subject) {
-        return members.findId(new SocialIdentity(SocialIdentity.Provider.valueOf(provider), subject));
+    public Optional<SessionUser> findMember(String provider, String subject) {
+        return members.find(new SocialIdentity(SocialIdentity.Provider.valueOf(provider), subject))
+                .map(found -> SessionUser.member(found.id(), found.handle()));
     }
 
     @Override

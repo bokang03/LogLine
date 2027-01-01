@@ -44,6 +44,8 @@ public class LoginSession {
         // 이 응답에서 읽는 토큰도 새 값이 되게 한다.
         tokenHandler.handle(request, response, () -> token);
 
+        MemberHandle.write(request, response, user);
+
         Duration timeout = user.isMember() ? MEMBER_TIMEOUT : OTHER_TIMEOUT;
         request.getSession().setMaxInactiveInterval((int) timeout.toSeconds());
     }

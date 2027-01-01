@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -66,8 +67,16 @@ class AccountSwitchBrowserTest {
 
     private RemoteWebDriver driver;
 
-    @Test
-    void savingInATabAfterAnotherTabSwitchedAccountsChangesNothing() throws Exception {
+    private interface Steps {
+        void run() throws Exception;
+    }
+
+    @BeforeEach
+    void emptyDatabase() {
+        db.sql("TRUNCATE users, retired_handles CASCADE").update();
+    }
+
+    private void inBrowser(Steps steps) throws Exception {
         org.testcontainers.Testcontainers.exposeHostPorts(port);
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--disable-features=HttpsUpgrades", "--window-size=1200,900",
@@ -82,6 +91,16 @@ class AccountSwitchBrowserTest {
                 driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
                 driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
 
+                steps.run();
+            } finally {
+                driver.quit();
+            }
+        }
+    }
+
+    @Test
+    void savingInATabAfterAnotherTabSwitchedAccountsChangesNothing() throws Exception {
+        inBrowser(() -> {
                 signUp("2", "account_b");
                 click("로그아웃");
                 heading("로그인");
@@ -110,10 +129,54 @@ class AccountSwitchBrowserTest {
                     softly.assertThat(driver.findElement(By.tagName("body")).getText())
                             .as("안내").contains("다른 계정으로 로그인되어 있어요. 새로고침해 주세요.");
                 });
-            } finally {
-                driver.quit();
-            }
-        }
+        });
+    }
+
+    /** 저장하지 않고 앞 탭으로 돌아와 다시 읽기만 해도 다른 계정의 것은 화면에 들어오지 않는다. */
+    @Test
+    void returningToATabAfterAnotherTabSwitchedShowsNothingOfTheOtherAccount() throws Exception {
+        inBrowser(() -> {
+            signUp("2", "account_b");
+            driver.get("http://" + APP_HOST + "/blog/settings");
+            driver.findElement(By.name("name")).clear();
+            driver.findElement(By.name("name")).sendKeys("B의 블로그 이름");
+            driver.findElement(By.name("intro")).sendKeys("B가 적은 소개");
+            click("저장");
+            await(() -> intro("account_b").equals("B가 적은 소개"));
+            click("로그아웃");
+            heading("로그인");
+            signUp("1", "account_a");
+            driver.get("http://" + APP_HOST + "/blog/settings");
+            driver.findElement(By.name("intro"));
+            String first = driver.getWindowHandle();
+
+            driver.switchTo().newWindow(WindowType.TAB);
+            devLogin("2");
+            heading("내 글");
+
+            driver.switchTo().window(first);
+            // 탭으로 돌아온 것을 알리고, 화면을 오가 블로그를 다시 읽게 한다.
+            driver.executeScript("window.dispatchEvent(new Event('visibilitychange'))");
+            driver.findElement(By.linkText("계정")).click();
+            heading("계정");
+            Thread.sleep(2_000);
+            String account = driver.findElement(By.tagName("body")).getText();
+            driver.findElement(By.linkText("블로그 설정")).click();
+            heading("블로그 설정");
+            Thread.sleep(2_000);
+
+            SoftAssertions.assertSoftly(softly -> {
+                softly.assertThat(account).as("계정 화면").doesNotContain("account_b");
+                softly.assertThat(driver.findElement(By.name("name")).getDomProperty("value"))
+                        .as("이름").isNotEqualTo("B의 블로그 이름");
+                softly.assertThat(driver.findElement(By.name("intro")).getDomProperty("value"))
+                        .as("소개").isNotEqualTo("B가 적은 소개");
+                softly.assertThat(driver.findElement(By.cssSelector("main a")).getText())
+                        .as("화면의 주소").isEqualTo("@account_a");
+                softly.assertThat(driver.findElement(By.tagName("body")).getText())
+                        .as("안내").contains("다른 계정으로 로그인되어 있어요. 새로고침해 주세요.");
+            });
+        });
     }
 
     private String intro(String handle) {

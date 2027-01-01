@@ -72,8 +72,7 @@ class DevLoginController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         String subject = "dev-user-" + user;
-        SessionUser signedIn = members.findMemberId("LOCAL", subject)
-                .map(SessionUser::member)
+        SessionUser signedIn = members.findMember("LOCAL", subject)
                 .orElseGet(() -> SessionUser.signingUp("LOCAL", subject));
         session.signIn(request, response, signedIn);
         response.setStatus(HttpServletResponse.SC_SEE_OTHER);

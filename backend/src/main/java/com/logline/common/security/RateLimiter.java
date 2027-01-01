@@ -9,18 +9,18 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 
 /**
- * 1분 단위의 횟수 제한(설계 6장). 메모리에 두며 저장하는 키 수에 상한이 있다.
+ * 정한 시간 단위(기본 1분)의 횟수 제한(설계 6장). 키는 IP 주소이거나 주소가 아닌 문자열(회원)이다. 메모리에 두며 저장하는 키 수에 상한이 있다.
  * IPv6는 앞 64비트를 한 키로 묶는다. 자리가 없으면 창이 끝난 키만 지우고, 그래도 없으면 새 키들을
  * 공용 키 하나(제한값의 10배)로 함께 센다. 살아 있는 키를 버리면 제한이 풀리기 때문이다.
  */
 public final class RateLimiter {
 
-    private static final long WINDOW_MILLIS = Duration.ofMinutes(1).toMillis();
     private static final int SHARED_FACTOR = 10;
 
     private record Window(long start, int count) {
     }
 
+    private final long windowMillis;
     private final int limit;
     private final int maxKeys;
     private final Clock clock;
@@ -29,6 +29,11 @@ public final class RateLimiter {
     private Window shared;
 
     public RateLimiter(int limit, int maxKeys, Clock clock) {
+        this(limit, Duration.ofMinutes(1), maxKeys, clock);
+    }
+
+    public RateLimiter(int limit, Duration window, int maxKeys, Clock clock) {
+        this.windowMillis = window.toMillis();
         this.limit = limit;
         this.maxKeys = maxKeys;
         this.clock = clock;
@@ -73,12 +78,12 @@ public final class RateLimiter {
         }
     }
 
-    private static boolean ended(Window window, long now) {
-        return now - window.start() >= WINDOW_MILLIS;
+    private boolean ended(Window window, long now) {
+        return now - window.start() >= windowMillis;
     }
 
-    private static long wait(Window window, long now) {
-        return Math.max(1, (window.start() + WINDOW_MILLIS - now + 999) / 1000);
+    private long wait(Window window, long now) {
+        return Math.max(1, (window.start() + windowMillis - now + 999) / 1000);
     }
 
     /** IPv4가 IPv6 표기(::ffff:)로 와도 IPv4가 된다. 주소를 찾아보지(DNS) 않는다. */

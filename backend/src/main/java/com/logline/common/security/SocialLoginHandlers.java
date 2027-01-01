@@ -52,8 +52,7 @@ class SocialLoginHandlers {
         }
         SessionUser user;
         try {
-            user = members.findMemberId(provider, subject)
-                    .map(SessionUser::member)
+            user = members.findMember(provider, subject)
                     .orElseGet(() -> SessionUser.signingUp(provider, subject));
         } catch (RuntimeException e) {
             // 제공자의 ID 토큰이 든 로그인 상태를 남기지 않는다.

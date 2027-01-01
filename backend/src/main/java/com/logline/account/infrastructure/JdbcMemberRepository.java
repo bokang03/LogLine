@@ -41,10 +41,11 @@ class JdbcMemberRepository implements MemberRepository {
     }
 
     @Override
-    public Optional<Long> findId(SocialIdentity identity) {
-        return db.sql("SELECT id FROM users WHERE social_provider = ? AND social_id = ?")
+    public Optional<Found> find(SocialIdentity identity) {
+        return db.sql("SELECT u.id, b.handle FROM users u JOIN blogs b ON b.user_id = u.id"
+                        + " WHERE u.social_provider = ? AND u.social_id = ?")
                 .params(identity.provider().name(), identity.subject())
-                .query(Long.class)
+                .query((row, number) -> new Found(row.getLong("id"), row.getString("handle")))
                 .optional();
     }
 

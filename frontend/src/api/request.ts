@@ -73,7 +73,14 @@ function otherPerson(next: Viewer): boolean {
   return !(viewer.state === 'MEMBER' && next.state === 'MEMBER' && viewer.handle === next.handle);
 }
 
-/** 받은 것을 화면에 넘기기 전에 누구의 것인지 확인한다. */
+/** 회원에게 답한 응답에는 그 회원의 주소가 있다. */
+function checkHandle(handle: string | null): void {
+  if (handle !== null && viewer !== null && !(viewer.state === 'MEMBER' && viewer.handle === handle)) {
+    block();
+  }
+}
+
+/** 세션 응답으로 기준을 정하고, 이 탭의 가입과 로그아웃 때 바꾼다. */
 function checkViewer(method: string, path: string, body: unknown): void {
   if (path === '/api/session' && method === 'GET') {
     const next = viewerOf(body as Session);
@@ -85,10 +92,6 @@ function checkViewer(method: string, path: string, body: unknown): void {
     viewer = { state: 'ANONYMOUS', handle: null };
   } else if (path === '/api/signup') {
     viewer = viewerOf(body as Session);
-  } else if ((path === '/api/blog' || path === '/api/account') && viewer?.state === 'MEMBER') {
-    if ((body as { handle: string }).handle !== viewer.handle) {
-      block();
-    }
   }
 }
 
@@ -135,6 +138,10 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
       signal: controller.signal,
     });
     observeVersion(response.headers.get('X-App-Version'));
+    // 본문을 읽기 전에 누구에게 답한 것인지 본다. 가입의 응답은 새 회원이 기준이 된다.
+    if (!(path === '/api/signup' && response.ok)) {
+      checkHandle(response.headers.get('X-Member-Handle'));
+    }
     if (response.status === 204) {
       checkViewer(method, path, undefined);
       return undefined as T;
