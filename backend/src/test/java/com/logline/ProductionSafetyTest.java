@@ -129,6 +129,7 @@ class ProductionSafetyTest {
             assertThat(script.find()).as(html).isTrue();
             assertThat(jar.getJarEntry("BOOT-INF/classes/app/" + script.group(1))).isNotNull();
             assertThat(html.split("<script", -1)).as("script 태그는 하나").hasSize(2);
+            assertThat(html).as("인라인 style은 CSP가 막는다").doesNotContain("<style");
         }
     }
 

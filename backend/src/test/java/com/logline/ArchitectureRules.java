@@ -29,6 +29,9 @@ final class ArchitectureRules {
         CONTEXTS.put("report", List.of("blog", "post", "timeline", "reader"));
     }
 
+    private static final List<String> LAYERS =
+            List.of("domain", "application", "infrastructure", "presentation", "query", "api");
+
     private ArchitectureRules() {
     }
 
@@ -44,10 +47,24 @@ final class ArchitectureRules {
 
         // 2. 계층의 방향. presentation은 상태를 바꾸지 않는 기능에서 query를 쓴다(설계 1.6).
         forbid(rules, root, "application", "infrastructure", "presentation", "query");
-        forbid(rules, root, "infrastructure", "presentation", "query");
+        forbid(rules, root, "infrastructure", "presentation", "query", "api");
         forbid(rules, root, "presentation", "domain", "infrastructure");
-        forbid(rules, root, "query", "domain", "application", "infrastructure", "presentation");
+        forbid(rules, root, "query", "domain", "application", "infrastructure", "presentation", "api");
         forbid(rules, root, "api", "domain", "application", "infrastructure", "presentation", "query");
+
+        // presentation은 api를 쓰지 않는다. reader만 다른 컨텍스트의 api로 바로 조회한다(리뷰 2 2.2).
+        CONTEXTS.keySet().forEach(context -> rules.put("presentation-api " + context,
+                noClasses().that().resideInAPackage(root + "." + context + ".presentation..")
+                        .should().dependOnClassesThat().resideInAPackage(
+                                context.equals("reader") ? root + ".reader.api.." : root + ".*.api..")));
+
+        // 컨텍스트 아래의 클래스는 아는 계층 안에만 둔다. 밖에 두면 계층 규칙을 피해 간다.
+        CONTEXTS.keySet().forEach(context -> rules.put("layout " + context,
+                classes().that().resideInAPackage(root + "." + context + "..")
+                        .and().doNotHaveSimpleName("package-info")
+                        .should().resideInAnyPackage(LAYERS.stream()
+                                .map(layer -> root + "." + context + "." + layer + "..")
+                                .toArray(String[]::new))));
 
         // 3, 4. 컨텍스트 사이는 표에 있는 방향으로, 상대의 api만 쓴다.
         CONTEXTS.forEach((context, allowed) -> CONTEXTS.keySet().stream()

@@ -130,16 +130,6 @@ class WebAndSchemaTest {
     }
 
     @Test
-    void htmxRequestGetsOnlyTheErrorFragment() throws Exception {
-        HttpResponse<String> response = AppTest.get(port, "/test/boom", "HX-Request", "true");
-
-        assertThat(response.statusCode()).isEqualTo(500);
-        assertThat(response.body())
-                .contains("INTERNAL_ERROR", response.headers().firstValue("X-Trace-Id").orElseThrow())
-                .doesNotContain("<html", "<head");
-    }
-
-    @Test
     void unknownAddressIsNotFoundPageEvenWhenJsonIsAccepted() throws Exception {
         for (String path : List.of("/nothing", "/error")) {
             HttpResponse<String> response = AppTest.get(port, path, "Accept", "application/json");

@@ -4,7 +4,12 @@ import static com.logline.AppTest.APP_HOST;
 import static com.logline.AppTest.BLOG_HOST;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,18 +85,19 @@ class SiteRoutingTest {
     /** 경로를 꾸며도 블로그 주소에서 작업 화면과 파일이 나오지 않는다. */
     @Test
     void disguisedPathsDoNotReachTheOtherAddress() throws Exception {
-        for (String path : List.of("/posts;x=1", "/%70osts", "//posts", "/./posts", "/x/../posts",
-                "/css/app.css", "/css/blog;/../app.css", "/css/blog.css;/../app.css", "/css/blog/../../css/app.css",
-                "/css/blog/%2e%2e/app.css", "/css/blog%2F..%2Fapp.css",
-                "/css/theme-;/../webjars/htmx.org/2.0.11/dist/htmx.min.js",
-                "/css/theme-;x=1/../webjars/htmx.org/2.0.11/dist/htmx.min.js",
-                "/css/theme-/..;/webjars/htmx.org/2.0.11/dist/htmx.min.js",
-                "/webjars/htmx.org/2.0.11/dist/htmx.min.js")) {
+        String js = link(indexHtml(), "/assets/app/index-[\\w-]{8}\\.js");
+        String file = js.substring("/assets/app/".length());
+        String source = expect(200, "GET", APP_HOST, js).body().substring(0, 80);
+        for (String path : List.of("/posts;x=1", "/%70osts", "//posts", "/./posts", "/x/../posts", js,
+                "/assets/blog/../app/" + file, "/assets/blog;/../app/" + file, "/assets/blog/..;/app/" + file,
+                "/assets/blog/%2e%2e/app/" + file, "/assets/blog%2F..%2Fapp%2F" + file,
+                "/assets/blog/theme-;x=1/../../app/" + file, "/app/index.html", "/app/" + js.substring(1),
+                "/index.html")) {
             HttpResponse<String> response = AppTest.blog(port, path);
 
             // 400은 컨테이너가 앱에 넘기기 전에 거절한 것이다.
             assertThat(response.statusCode()).as(path).isIn(400, 404);
-            assertThat(response.body()).as(path).doesNotContain("준비 중", "htmx-config", "var htmx", "main { max-width");
+            assertThat(response.body()).as(path).doesNotContain("id=\"root\"", source);
         }
     }
 
@@ -107,14 +113,49 @@ class SiteRoutingTest {
 
         HttpResponse<String> app = expect(303, "GET", APP_HOST, "/");
         assertThat(app.headers().firstValue("Location").orElseThrow()).endsWith("/posts");
-        assertThat(expect(200, "GET", APP_HOST, "/posts").body()).contains("준비 중", "htmx-config", "\"allowEval\":false", "htmx.min");
         expect(200, "HEAD", BLOG_HOST, "/");
+    }
+
+    /** 설계 3.10의 경로는 같은 index.html이고, 비슷한 다른 경로와 없는 파일은 404다. */
+    @Test
+    void screenPathsReturnTheSameIndexHtmlOnTheAppAddressOnly() throws Exception {
+        String first = expect(200, "GET", APP_HOST, "/posts").body();
+        assertThat(first).contains("id=\"root\"", "<noscript>", "test@logline.test")
+                .doesNotContain("__LOGLINE_CONTACT__");
+        for (String path : List.of("/login", "/signup", "/posts", "/posts/new", "/posts/3/edit", "/timelines",
+                "/timelines/new", "/timelines/3", "/timelines/3/edit", "/blog/settings", "/account",
+                "/reports/new?target=/p/x", "/admin/reports", "/admin/reports/3")) {
+            HttpResponse<String> response = expect(200, "GET", APP_HOST, path);
+            assertThat(response.body()).as(path).isEqualTo(first);
+            assertThat(response.headers().allValues("Cache-Control")).containsExactly("no-store");
+            expect(200, "HEAD", APP_HOST, path);
+            expect(404, "GET", BLOG_HOST, path);
+        }
+        for (String path : List.of("/postsx", "/loginx", "/login/x", "/blog", "/blog/other", "/reports",
+                "/admin", "/accounts", "/assets/app/nothing.js", "/assets/appx/a.js", "/assets/app",
+                "/assets/nothing")) {
+            HttpResponse<String> response = expect(404, "GET", APP_HOST, path);
+            assertThat(response.body()).as(path).contains("NOT_FOUND").doesNotContain("id=\"root\"", "<script");
+        }
+    }
+
+    /** X-App-Version은 배포 파일에 든 index.html의 해시 앞 12자다. */
+    @Test
+    void everyResponseCarriesTheVersionOfTheIndexFile() throws Exception {
+        String version = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(indexBytes()), 0, 6);
+        for (HttpResponse<String> response : List.of(
+                AppTest.blog(port, "/"), AppTest.blog(port, "/nothing"), AppTest.get(port, "/api/nothing"),
+                AppTest.send(port, "GET", APP_HOST, "/posts"), AppTest.send(port, "POST", BLOG_HOST, "/"),
+                AppTest.send(port, "GET", "other.test", "/"))) {
+            assertThat(response.headers().allValues("X-App-Version")).containsExactly(version);
+        }
     }
 
     @Test
     void blogAddressAcceptsOnlyGetAndHead() throws Exception {
         for (String method : List.of("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE")) {
-            for (String path : List.of("/", "/posts", "/nothing")) {
+            for (String path : List.of("/", "/posts", "/nothing", "/assets/blog/blog.css")) {
                 HttpResponse<String> response = expect(405, method, BLOG_HOST, path);
                 if (!method.equals("TRACE")) {
                     assertThat(response.body()).as(method + " " + path).contains("METHOD_NOT_ALLOWED");
@@ -150,23 +191,24 @@ class SiteRoutingTest {
 
     @Test
     void staticFilesBelongToOneAddressAndAreCachedByContentHash() throws Exception {
-        String blogCss = link(expect(200, "GET", BLOG_HOST, "/").body(), "/css/blog-[0-9a-f]{32}\\.css");
-        String posts = expect(200, "GET", APP_HOST, "/posts").body();
-        String htmx = link(posts, "/webjars/htmx\\.org/2\\.0\\.11/dist/htmx\\.min-[0-9a-f]{32}\\.js");
+        String blogCss = link(expect(200, "GET", BLOG_HOST, "/").body(), "/assets/blog/blog-[0-9a-f]{32}\\.css");
+        String js = link(indexHtml(), "/assets/app/index-[\\w-]{8}\\.js");
+        String appCss = link(indexHtml(), "/assets/app/index-[\\w-]{8}\\.css");
 
-        for (Map.Entry<String, String> file : Map.of(blogCss, BLOG_HOST, htmx, APP_HOST,
-                link(posts, "/css/app-[0-9a-f]{32}\\.css"), APP_HOST).entrySet()) {
+        for (Map.Entry<String, String> file : Map.of(blogCss, BLOG_HOST, js, APP_HOST, appCss, APP_HOST).entrySet()) {
             HttpResponse<String> response = AppTest.send(port, "GET", file.getValue(), file.getKey());
             assertThat(response.statusCode()).as(file.getKey()).isEqualTo(200);
             assertThat(response.headers().allValues("Cache-Control")).containsExactly("max-age=31536000");
             assertThat(response.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
         }
-        expect(404, "GET", BLOG_HOST, htmx);
-        expect(404, "GET", BLOG_HOST, "/css/app.css");
+        expect(200, "GET", APP_HOST, "/assets/app/licenses.md");
+        expect(404, "GET", BLOG_HOST, js);
+        expect(404, "GET", BLOG_HOST, appCss);
+        expect(404, "GET", BLOG_HOST, "/assets/app/licenses.md");
         expect(404, "GET", APP_HOST, blogCss);
+        expect(404, "GET", APP_HOST, "/assets/blog/blog.css");
         // 경로를 돌아가도 다른 주소의 파일은 나오지 않는다.
-        expect(404, "GET", BLOG_HOST, "/css/blog/../app.css");
-        expect(404, "GET", BLOG_HOST, "/css/theme-/../../webjars/htmx.org/2.0.11/dist/htmx.min.js");
+        expect(404, "GET", APP_HOST, "/assets/app/../blog/blog.css");
     }
 
     /** 정상, 404, 405, 500, 503에서 헤더가 한 번씩 붙고 블로그 주소에는 스크립트와 쿠키가 없다. */
@@ -177,7 +219,6 @@ class SiteRoutingTest {
         check(BLOG_HEADERS, expect(404, "GET", BLOG_HOST, "/error"));
         check(BLOG_HEADERS, expect(405, "POST", BLOG_HOST, "/"));
         check(BLOG_HEADERS, expect(500, "GET", BLOG_HOST, "/test/blog/boom"));
-        check(BLOG_HEADERS, expect(500, "GET", BLOG_HOST, "/test/blog/boom", "HX-Request", "true"));
         check(BLOG_HEADERS, expect(503, "GET", BLOG_HOST, "/test/blog/slow"));
         check(BLOG_HEADERS, expect(404, "GET", "other.test", "/"));
 
@@ -197,15 +238,14 @@ class SiteRoutingTest {
         assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
     }
 
-    @Test
-    void jsonAddressAnswersErrorsAsJson() throws Exception {
-        HttpResponse<String> response = expect(500, "GET", APP_HOST, "/test/json/boom");
+    private static byte[] indexBytes() throws IOException {
+        try (InputStream in = SiteRoutingTest.class.getResourceAsStream("/app/index.html")) {
+            return in.readAllBytes();
+        }
+    }
 
-        String traceId = response.headers().firstValue("X-Trace-Id").orElseThrow();
-        assertThat(response.headers().firstValue("Content-Type").orElseThrow()).startsWith("application/json");
-        assertThat(response.body()).isEqualTo("{\"errorCode\":\"INTERNAL_ERROR\","
-                + "\"message\":\"문제가 생겼어요. 아래 추적 ID와 함께 알려 주세요.\",\"traceId\":\"" + traceId + "\"}");
-        check(APP_HEADERS, response);
+    private static String indexHtml() throws IOException {
+        return new String(indexBytes(), StandardCharsets.UTF_8);
     }
 
     private HttpResponse<String> expect(int status, String method, String host, String path, String... headers)
@@ -221,7 +261,7 @@ class SiteRoutingTest {
                 .as(response.statusCode() + " " + response.uri().getPath() + " " + name)
                 .containsExactly(value));
         if (expected == BLOG_HEADERS) {
-            assertThat(response.body()).doesNotContain("<script", "htmx");
+            assertThat(response.body()).doesNotContain("<script");
         }
     }
 

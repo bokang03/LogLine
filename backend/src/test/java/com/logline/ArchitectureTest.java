@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +30,7 @@ class ArchitectureTest {
     @Test
     void everyKindOfViolationIsCaught() {
         Map<String, ArchRule> rules = ArchitectureRules.under("archfixture");
-        Map<String, String> violations = Map.ofEntries(
+        List<Map.Entry<String, String>> violations = List.of(
                 Map.entry("domain-only-jdk", "SpringInDomain"),
                 Map.entry("domain-no-jdbc", "SqlInDomain"),
                 Map.entry("layer application", "ApplicationUsesInfrastructure"),
@@ -42,10 +43,23 @@ class ArchitectureTest {
                 Map.entry("common-calls-no-context", "CommonCallsBlog"),
                 Map.entry("known-packages", "Stray"),
                 Map.entry("common-no-cycles", "CycleOne"),
-                Map.entry("no-cycles", "BlogCallsPost"));
+                Map.entry("no-cycles", "BlogCallsPost"),
+                Map.entry("layout post", "StrayInContext"),
+                Map.entry("layout post", "LayerNameNotInDesign"),
+                Map.entry("layout post", "DeepDomain"),
+                Map.entry("layer infrastructure", "InfrastructureUsesApi"),
+                Map.entry("layer query", "QueryUsesApi"),
+                Map.entry("presentation-api post", "PresentationUsesOwnApi"),
+                Map.entry("presentation-api post", "PresentationUsesOtherApi"),
+                Map.entry("presentation-api reader", "ReaderUsesOwnApi"));
 
-        violations.forEach((name, type) -> assertThat(rules.get(name).evaluate(FIXTURES).getFailureReport().toString())
+        violations.forEach(violation -> assertThat(
+                rules.get(violation.getKey()).evaluate(FIXTURES).getFailureReport().toString())
+                .as(violation.getKey())
+                .contains(violation.getValue()));
+        // reader의 presentation이 다른 컨텍스트의 api를 쓰는 것은 허용이다.
+        rules.forEach((name, rule) -> assertThat(rule.evaluate(FIXTURES).getFailureReport().toString())
                 .as(name)
-                .contains(type));
+                .doesNotContain("ReaderUsesPostApi"));
     }
 }

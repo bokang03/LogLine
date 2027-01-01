@@ -1,10 +1,19 @@
 <!DOCTYPE html>
+<!-- 작업 주소의 404·500 화면. React가 뜨지 못해도 보이도록 스크립트를 쓰지 않는다. -->
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{app/layout :: head('LogLine - 오류')}"></head>
-<body>
-<main>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LogLine - 오류</title>
+</head>
+<body style="font-family: system-ui, sans-serif; line-height: 1.6; padding: 2rem 1rem">
+<main style="max-width: 40rem; margin: 0 auto">
   <h1>LogLine</h1>
-  <div th:replace="~{error/fragment :: error}"></div>
+  <div role="alert">
+    <p th:text="${message}">오류 문구</p>
+    <p>오류 코드: <code th:text="${errorCode}">CODE</code></p>
+    <p>추적 ID: <code style="word-break: break-all" th:text="${traceId}">id</code></p>
+  </div>
   <p><a th:href="@{/}">첫 화면으로</a></p>
 </main>
 </body>

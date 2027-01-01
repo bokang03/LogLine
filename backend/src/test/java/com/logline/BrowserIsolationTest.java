@@ -91,6 +91,8 @@ class BrowserIsolationTest {
             RemoteWebDriver driver = new RemoteWebDriver(chromium.getSeleniumAddress(), options);
             try {
                 driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
+                // 작업 화면은 React가 그린 뒤에 보인다.
+                driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
                 // 브라우저가 외부 서버에 닿을 수 있어야 아래의 "요청 0건"이 뜻이 있다.
                 driver.get("http://evil.test/reachable");
                 assertThat(EXTERNAL_REQUESTS).contains("/reachable");

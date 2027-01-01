@@ -23,9 +23,12 @@ class SiteFilter extends OncePerRequestFilter {
     private final SiteAddresses addresses;
     private final SecurityHeaders headers;
 
-    SiteFilter(SiteAddresses addresses, SecurityHeaders headers) {
+    private final AppScreen screen;
+
+    SiteFilter(SiteAddresses addresses, SecurityHeaders headers, AppScreen screen) {
         this.addresses = addresses;
         this.headers = headers;
+        this.screen = screen;
     }
 
     @Override
@@ -44,9 +47,14 @@ class SiteFilter extends OncePerRequestFilter {
         Object original = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
         request.setAttribute("reportTarget", original != null ? original : request.getRequestURI());
         headers.apply(site, response);
+        screen.index().ifPresent(index -> response.setHeader(AppScreen.VERSION_HEADER, index.version()));
 
         HttpServletRequest visible = site == Site.APP ? request : new AnonymousRequest(request);
         if (request.getDispatcherType() != DispatcherType.ERROR) {
+            boolean api = request.getRequestURI().startsWith("/api/") || request.getServletPath().startsWith("/api/");
+            if (api) {
+                request.setAttribute(Site.API_ATTRIBUTE, true);
+            }
             if (known == null) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
@@ -54,6 +62,11 @@ class SiteFilter extends OncePerRequestFilter {
             if (site == Site.BLOG && !"GET".equals(request.getMethod()) && !"HEAD".equals(request.getMethod())) {
                 response.setHeader("Allow", "GET, HEAD");
                 response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+                return;
+            }
+            // API는 작업 주소에만 있다. 메서드가 달라도 405로 존재를 알리지 않는다.
+            if (site == Site.BLOG && api) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
         }

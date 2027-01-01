@@ -116,6 +116,10 @@ class DatabaseOutageTest {
         assertThat(elapsedMs).isLessThan(4_000);
         assertThat(response.headers().firstValue("Retry-After")).contains("30");
         assertThat(response.body()).contains("SERVICE_UNAVAILABLE", "잠시 점검 중이에요.");
+        // /api/ 주소는 같은 장애를 예시 파일과 같은 JSON으로 답한다.
+        HttpResponse<String> api = AppTest.get(port, "/api/test/db");
+        ApiErrorTest.matchesContract(503, api);
+        assertThat(api.headers().firstValue("Retry-After")).contains("30");
     }
 
     private void assertAllUnavailable(String label, int count) throws Exception {

@@ -13,7 +13,7 @@ spring:
         strategy:
           content:
             enabled: true
-            paths: /**
+            paths: /assets/blog/**
       cache:
         cachecontrol:
           max-age: 365d
@@ -55,6 +55,9 @@ server:
         same-site: lax
         secure: true
 logline:
+  screen:
+    # React 결과물. 배포 파일에 index.html이 없으면 시작하지 않는다(설계 6.6).
+    location: classpath:/app/
   base-url: ${LOGLINE_BASE_URL:}
   app-url: ${LOGLINE_APP_URL:}
   contact: ${LOGLINE_CONTACT:}

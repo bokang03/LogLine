@@ -3,6 +3,7 @@ package com.logline.common.site;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
+import java.util.regex.Pattern;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration(proxyBeanMethods = false)
 class SiteInterceptor implements HandlerInterceptor, WebMvcConfigurer {
 
+    private static final Pattern FILE_PATH = Pattern.compile("[A-Za-z0-9_./-]+");
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(this);
@@ -28,9 +31,6 @@ class SiteInterceptor implements HandlerInterceptor, WebMvcConfigurer {
         if (handler instanceof HandlerMethod method) {
             OnSite allowed = find(method, OnSite.class);
             served = allowed != null && Arrays.asList(allowed.value()).contains(site);
-            if (served && find(method, JsonErrors.class) != null) {
-                request.setAttribute(JsonErrors.ATTRIBUTE, true);
-            }
         } else {
             served = servesFile(site, request.getRequestURI().substring(request.getContextPath().length()));
         }
@@ -40,11 +40,10 @@ class SiteInterceptor implements HandlerInterceptor, WebMvcConfigurer {
         return true;
     }
 
-    /** 정적 파일. 블로그 주소에는 스타일시트만 둔다. */
+    /** 정적 파일은 주소별 폴더로 나눈다. 인코딩, ;, 상위 폴더 표시가 든 경로는 받지 않는다. */
     private static boolean servesFile(Site site, String path) {
-        return site == Site.BLOG
-                ? path.startsWith("/css/blog") || path.startsWith("/css/theme-")
-                : path.startsWith("/css/app") || path.startsWith("/webjars/");
+        String folder = site == Site.BLOG ? "/assets/blog/" : "/assets/app/";
+        return path.startsWith(folder) && FILE_PATH.matcher(path).matches() && !path.contains("..");
     }
 
     private static <A extends java.lang.annotation.Annotation> A find(HandlerMethod method, Class<A> type) {

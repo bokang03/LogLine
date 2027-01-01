@@ -22,6 +22,7 @@ class FrontendWatch implements SmartLifecycle {
 
     private final File directory;
     private Process process;
+    private volatile boolean stopping;
 
     FrontendWatch(@Value("${logline.dev.frontend}") File directory) {
         this.directory = directory;
@@ -39,7 +40,8 @@ class FrontendWatch implements SmartLifecycle {
             throw new UncheckedIOException("화면 파일 감시 프로세스를 켤 수 없습니다. Node 설치를 확인하세요.", e);
         }
         process.onExit().thenAccept(ended -> {
-            if (ended.exitValue() != 0) {
+            // 감시만 끝나면 화면이 바뀌지 않는 이유를 알 수 없으므로 종료 코드와 상관없이 남긴다.
+            if (!stopping) {
                 log.warn("화면 파일 감시 프로세스가 종료 코드 {}로 끝났습니다.", ended.exitValue());
             }
         });
@@ -47,6 +49,7 @@ class FrontendWatch implements SmartLifecycle {
 
     @Override
     public void stop() {
+        stopping = true;
         process.destroy();
     }
 

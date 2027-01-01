@@ -1,7 +1,8 @@
 package testsupport;
 
 import java.util.Map;
-import com.logline.common.site.JsonErrors;
+import com.logline.common.rule.Rule;
+import com.logline.common.rule.RuleViolation;
 import com.logline.common.site.OnSite;
 import com.logline.common.site.Site;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +16,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,7 +45,7 @@ public class ProbeControllers {
             this.template = template;
         }
 
-        @GetMapping("/test/db")
+        @GetMapping({"/test/db", "/api/test/db"})
         String database() throws DataAccessException {
             return jdbc.sql("SELECT 'ok'").query(String.class).single();
         }
@@ -98,13 +102,25 @@ public class ProbeControllers {
             return "unreachable";
         }
 
-        @JsonErrors
-        @GetMapping("/test/json/boom")
-        String jsonBoom() {
-            throw new IllegalStateException("connect failed: " + SECRET);
+        record Echo(String title) {
         }
 
-        @GetMapping("/test/boom")
+        @PostMapping(value = "/api/test/echo", consumes = "application/json")
+        Echo echo(@RequestBody Echo echo) {
+            return echo;
+        }
+
+        @GetMapping("/api/test/number")
+        int number(@RequestParam int n) {
+            return n;
+        }
+
+        @GetMapping("/api/test/rule")
+        String rule() {
+            throw new RuleViolation(Rule.EDIT_CONFLICT, Map.of("latestVersion", 7));
+        }
+
+        @GetMapping({"/test/boom", "/api/test/boom"})
         String boom() {
             throw new IllegalStateException("connect failed: " + SECRET);
         }
@@ -158,12 +174,12 @@ public class ProbeControllers {
         @GetMapping("/test/blog/hostile")
         String hostile(Model model) {
             model.addAttribute("title", "E6");
-            model.addAttribute("styles", java.util.List.of("/css/theme-basic.css", "/css/theme-hostile.css"));
+            model.addAttribute("styles", java.util.List.of("/assets/blog/theme-basic.css", "/assets/blog/theme-hostile.css"));
             model.addAttribute("content", "사용자의 글 ".repeat(200));
             return "blog/frame";
         }
 
-        @GetMapping(value = "/css/theme-hostile.css", produces = "text/css")
+        @GetMapping(value = "/assets/blog/theme-hostile.css", produces = "text/css")
         @ResponseBody
         String hostileCss() {
             return """

@@ -4,7 +4,9 @@ import com.logline.common.site.OnSite;
 import com.logline.common.site.Site;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Controller;
@@ -16,25 +18,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 class FallbackErrorController implements ErrorController {
 
     @RequestMapping("${spring.web.error.path:/error}")
-    Object error(HttpServletRequest request) {
+    Object error(HttpServletRequest request, HttpServletResponse response) {
         Object attribute = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         // 속성이 없으면 누군가 /error를 직접 연 것이다.
         int status = attribute instanceof Integer value ? value : HttpStatus.NOT_FOUND.value();
-        ErrorCode code = code(request, status);
+        ErrorCode code = ErrorCode.ofStatus(status);
         if (status >= 500) {
             Throwable cause = (Throwable) request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
+            // 필터에서 난 DB 장애도 처리기의 장애와 같이 답한다.
+            var database = DatabaseFailure.of(cause);
+            if (database.isPresent()) {
+                code = ErrorCode.SERVICE_UNAVAILABLE;
+                response.setHeader(HttpHeaders.RETRY_AFTER, "30");
+                ErrorPages.alert(request, code, database.get().event(), cause);
+                return ErrorPages.render(request, code.status(), code, database.get().message());
+            }
             ErrorPages.alert(request, code, "unexpected_error", cause);
         }
         return ErrorPages.render(request, HttpStatusCode.valueOf(status), code, code.message());
-    }
-
-    private static ErrorCode code(HttpServletRequest request, int status) {
-        if (status == HttpStatus.NOT_FOUND.value()) {
-            return ErrorCode.NOT_FOUND;
-        }
-        if (status == HttpStatus.METHOD_NOT_ALLOWED.value() && !ErrorPages.onAppSite(request)) {
-            return ErrorCode.METHOD_NOT_ALLOWED;
-        }
-        return status < 500 ? ErrorCode.INVALID_INPUT : ErrorCode.INTERNAL_ERROR;
     }
 }

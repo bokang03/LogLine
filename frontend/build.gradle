@@ -35,9 +35,20 @@ def npmCi = tasks.register('npmCi', Exec) {
     commandLine npm(['ci', '--no-audit', '--no-fund'])
 }
 
-def sources = files('src', 'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts')
+def sources = files('../contract', 'src', 'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts')
+
+// 설치가 일부만 남으면 Gradle은 설치된 것으로 보므로 실패할 때 방법을 알려 준다.
+def explainFailure = { Exec task ->
+    task.ignoreExitValue = true
+    task.doLast {
+        if (task.executionResult.get().exitValue != 0) {
+            throw new GradleException(task.name + ' 실패. 패키지를 찾을 수 없다는 오류면 frontend/node_modules를 지우고 다시 실행하세요')
+        }
+    }
+}
 
 def npmTest = tasks.register('npmTest', Exec) {
+    explainFailure(it)
     dependsOn npmCi
     inputs.files sources
     def done = layout.buildDirectory.file('npm-test.done')
@@ -47,6 +58,7 @@ def npmTest = tasks.register('npmTest', Exec) {
 }
 
 def npmBuild = tasks.register('npmBuild', Exec) {
+    explainFailure(it)
     dependsOn npmCi
     inputs.files sources
     outputs.dir layout.buildDirectory.dir('app')
