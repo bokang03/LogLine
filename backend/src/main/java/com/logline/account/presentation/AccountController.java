@@ -40,7 +40,6 @@ class AccountController {
             List<AccountQueries.Consent> consents, long usedBytes, long quotaBytes) {
     }
 
-    /** 계정마다 이미지 1GB */
     private final SessionViews sessions;
     private final AccountQueries accounts;
     private final SignUp signUp;

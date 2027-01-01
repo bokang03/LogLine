@@ -75,6 +75,8 @@ public enum ErrorCode {
             case TOO_MANY_REQUESTS -> TOO_MANY_REQUESTS;
             case STORAGE_UNAVAILABLE -> STORAGE_UNAVAILABLE;
             case BUSY -> BUSY;
+            case BODY_TOO_LONG -> BODY_TOO_LONG;
+            case SANITIZE_FAILED -> SANITIZE_FAILED;
         };
     }
 

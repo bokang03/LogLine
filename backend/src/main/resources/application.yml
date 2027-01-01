@@ -27,6 +27,11 @@ spring:
       max-request-size: 11MB
       file-size-threshold: 0B
       location: ${java.io.tmpdir}
+  task:
+    scheduling:
+      # 삭제, 정리, 비교, 다시 정화가 서로 기다리지 않게 한다(설계 5.5).
+      pool:
+        size: 4
   flyway:
     postgresql:
       # 기본값은 잠금용 연결을 트랜잭션 안에서 놀게 두어, 마이그레이션이 10초를 넘으면

@@ -6,7 +6,11 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,8 +94,27 @@ final class ArchitectureRules {
         rules.put("common-no-cycles", slices().matching(root + ".common.(*)..").should().beFreeOfCycles());
         rules.put("no-cycles", slices().matching(root + ".(*)..").should().beFreeOfCycles());
 
+        // 6. 정화한 본문은 정화기만 만든다(설계 1.7). 생성자 호출과 생성자 참조를 모두 본다.
+        String body = root + ".post.domain.SanitizedBody";
+        rules.put("sanitized-body-only-from-sanitizer", classes()
+                .that().doNotHaveFullyQualifiedName(root + ".post.infrastructure.OwaspBodySanitizer")
+                .should(notCreate(body)));
+
         rules.replaceAll((name, rule) -> rule.allowEmptyShould(true));
         return rules;
+    }
+
+    private static ArchCondition<JavaClass> notCreate(String target) {
+        return new ArchCondition<>("not create " + target) {
+            @Override
+            public void check(JavaClass type, ConditionEvents events) {
+                Stream.concat(type.getConstructorCallsFromSelf().stream(),
+                                type.getConstructorReferencesFromSelf().stream())
+                        .filter(access -> access.getTargetOwner().getName().equals(target))
+                        .filter(access -> !type.getName().equals(target))
+                        .forEach(access -> events.add(SimpleConditionEvent.violated(type, access.getDescription())));
+            }
+        };
     }
 
     private static void forbid(Map<String, ArchRule> rules, String root, String layer, String... targets) {

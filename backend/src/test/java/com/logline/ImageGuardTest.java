@@ -87,6 +87,11 @@ class ImageGuardTest extends ImageTestBase {
         tooLarge.put("501 frames", TestImages.gif(4, 4, 501, null, null));
         tooLarge.put("gif side", TestImages.gif(2561, 4, 1, null, null));
         tooLarge.put("gif total pixels", TestImages.gif(2000, 2000, 76, null, null));
+        byte[] progressive = TestImages.progressive(TestImages.noise(64, 64));
+        assertThat(TestImages.scans(progressive)).isEqualTo(10);
+        // 5,000만 픽셀 안이지만 10스캔이면 5억을 넘는다.
+        tooLarge.put("10 scans x 50.4M", TestImages.claiming(progressive, 7100, 7100));
+        tooLarge.put("10 scans x 50.0M", TestImages.claiming(progressive, 7072, 7071));
         for (var file : tooLarge.entrySet()) {
             assertRejected(client, file.getKey(), file.getValue(), 422, "IMAGE_TOO_LARGE");
         }
@@ -106,6 +111,7 @@ class ImageGuardTest extends ImageTestBase {
         ApiClient client = member("subject-1", "writer");
 
         uploaded(client, TestImages.gif(4, 4, 500, null, null));
+        uploaded(client, TestImages.progressive(TestImages.noise(300, 200)));
         String whole = uploaded(client, padded(LIMIT)).get("src").asString();
         String appended = uploaded(client, TestImages.append(
                 TestImages.encode(TestImages.picture(40, 20), "png"), "<script>hidden</script>"))

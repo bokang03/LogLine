@@ -18,8 +18,6 @@ import java.time.Clock;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
@@ -35,7 +33,7 @@ public class UploadImage {
 
     private static final long MIN_TEMP_BYTES = 1L << 30;
     private static final int CONCURRENT = 2;
-    private static final int TURN_WAIT_SECONDS = 10;
+    private static final long TURN_WAIT_MILLIS = 10_000;
 
     private final ImageRepository images;
     private final ImageConverter converter;
@@ -46,7 +44,7 @@ public class UploadImage {
     private final CleanUpImages cleanUp;
     private final LockRetry retry;
     private final Clock clock;
-    private final Semaphore turns = new Semaphore(CONCURRENT, true);
+    private final ConversionTurns turns = new ConversionTurns(CONCURRENT, TURN_WAIT_MILLIS);
 
     UploadImage(ImageRepository images, ImageConverter converter, ImageFiles files, TempSpace temp,
             BlogOwners owners, BlogLocks locks, CleanUpImages cleanUp, LockRetry retry, Clock clock) {
@@ -80,7 +78,7 @@ public class UploadImage {
             directory = Files.createTempDirectory("logline-upload-");
             Path source = directory.resolve("source");
             Files.copy(body, source);
-            return store(blogId.get(), convert(source, directory));
+            return store(blogId.get(), convert(memberId, source, directory));
         } catch (IOException e) {
             Alerts.alert("temp_write_failed", "could not write temporary files", e);
             throw new RuleViolation(Rule.STORAGE_UNAVAILABLE);
@@ -89,24 +87,20 @@ public class UploadImage {
         }
     }
 
-    /** 형식과 픽셀 한도는 차례를 기다리기 전에 본다. 해독은 동시에 2장만 한다. */
-    private ImageConverter.Converted convert(Path source, Path directory) throws IOException {
+    /** 형식과 픽셀 한도는 차례를 기다리기 전에 본다. 해독은 동시에 2장, 한 회원은 1장만 한다. */
+    private ImageConverter.Converted convert(long memberId, Path source, Path directory) throws IOException {
         ImageConverter.Inspected inspected = converter.inspect(source);
-        try {
-            if (!turns.tryAcquire(TURN_WAIT_SECONDS, TimeUnit.SECONDS)) {
+        try (ConversionTurns.Turn turn = turns.acquire(memberId)) {
+            if (turn == null) {
                 throw new RuleViolation(Rule.BUSY);
             }
+            return converter.convert(inspected, directory);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuleViolation(Rule.BUSY);
-        }
-        try {
-            return converter.convert(inspected, directory);
         } catch (OutOfMemoryError e) {
             Alerts.alert("image_out_of_memory", "ran out of memory while converting an image", e);
             throw new RuleViolation(Rule.BUSY);
-        } finally {
-            turns.release();
         }
     }
 

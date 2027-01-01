@@ -15,9 +15,13 @@ import java.util.Base64;
 import java.util.Iterator;
 import java.util.Random;
 import java.util.zip.CRC32;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
 
 /** 시험에 올릴 파일을 그때 만든다. 사진이나 개인 정보가 든 파일을 저장소에 두지 않는다. */
 final class TestImages {
@@ -78,6 +82,50 @@ final class TestImages {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** 여러 스캔으로 나눈 JPEG. JDK의 기본 구성은 색 3개에 10스캔이다. */
+    static byte[] progressive(BufferedImage image) {
+        try {
+            ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (ImageOutputStream stream = ImageIO.createImageOutputStream(out)) {
+                ImageWriteParam param = writer.getDefaultWriteParam();
+                param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+                writer.setOutput(stream);
+                writer.write(null, new IIOImage(image, null, null), param);
+            } finally {
+                writer.dispose();
+            }
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static int scans(byte[] jpeg) {
+        int scans = 0;
+        for (int i = 0; i + 1 < jpeg.length; i++) {
+            if ((jpeg[i] & 0xFF) == 0xFF && (jpeg[i + 1] & 0xFF) == 0xDA) {
+                scans++;
+            }
+        }
+        return scans;
+    }
+
+    /** 여러 스캔 JPEG의 머리에 적힌 크기만 바꾼다. 크기 확인을 큰 파일 없이 본다. */
+    static byte[] claiming(byte[] progressive, int width, int height) {
+        byte[] changed = progressive.clone();
+        for (int i = 0; i + 8 < changed.length; i++) {
+            if ((changed[i] & 0xFF) == 0xFF && (changed[i + 1] & 0xFF) == 0xC2) {
+                changed[i + 5] = (byte) (height >> 8);
+                changed[i + 6] = (byte) height;
+                changed[i + 7] = (byte) (width >> 8);
+                changed[i + 8] = (byte) width;
+                return changed;
+            }
+        }
+        throw new IllegalArgumentException("not a progressive jpeg");
     }
 
     static BufferedImage decode(byte[] content) {

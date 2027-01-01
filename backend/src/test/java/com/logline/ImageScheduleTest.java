@@ -9,9 +9,11 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.TestPropertySource;
 
 /** 정리와 삭제는 서버가 켜진 동안 스스로 돈다. 한 건의 실패가 나머지를 막지 않는다. */
@@ -32,6 +34,14 @@ class ImageScheduleTest extends ImageTestBase {
             directory.toFile().deleteOnExit();
             return new LocalImageStorage(directory);
         }
+    }
+
+    @Autowired
+    ThreadPoolTaskScheduler scheduler;
+
+    @Test
+    void backgroundJobsHaveFourThreads() {
+        assertThat(scheduler.getScheduledThreadPoolExecutor().getCorePoolSize()).isEqualTo(4);
     }
 
     @Test

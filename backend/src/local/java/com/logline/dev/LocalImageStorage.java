@@ -79,9 +79,7 @@ public class LocalImageStorage extends TransactionFreeStorage {
             List<StoredFile> files = new ArrayList<>();
             for (Path path : paths.filter(Files::isRegularFile).toList()) {
                 String name = root.relativize(path).toString().replace('\\', '/');
-                if (isObjectName(name)) {
-                    files.add(new StoredFile(name, Files.getLastModifiedTime(path).toInstant()));
-                }
+                files.add(new StoredFile(name, Files.getLastModifiedTime(path).toInstant()));
             }
             return files;
         } catch (IOException e) {

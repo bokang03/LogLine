@@ -5,6 +5,8 @@ public final class ImageLimits {
 
     public static final long MAX_PIXELS = 50_000_000L;
     public static final int MAX_SIDE = 20_000;
+    /** 스캔이 여럿인 JPEG의 스캔 수×픽셀. 해독 시간이 이 값에 비례한다. */
+    public static final long MAX_SCAN_PIXELS = 500_000_000L;
     public static final int OUTPUT_SIDE = 2_560;
     public static final int THUMB_SIDE = 480;
     public static final int GIF_FRAMES = 500;

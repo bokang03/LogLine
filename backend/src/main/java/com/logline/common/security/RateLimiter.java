@@ -7,6 +7,8 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 정한 시간 단위(기본 1분)의 횟수 제한(설계 6장). 키는 IP 주소이거나 주소가 아닌 문자열(회원)이다. 메모리에 두며 저장하는 키 수에 상한이 있다.
@@ -15,6 +17,7 @@ import java.util.LinkedHashMap;
  */
 public final class RateLimiter {
 
+    private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
     private static final int SHARED_FACTOR = 10;
 
     private record Window(long start, int count) {
@@ -27,6 +30,7 @@ public final class RateLimiter {
     /** 창을 시작한 차례로 둔다. 창의 길이가 같으므로 끝난 키는 앞에 모여 있어 전체를 훑지 않는다. */
     private final LinkedHashMap<String, Window> windows = new LinkedHashMap<>();
     private Window shared;
+    private long fullReported = Long.MIN_VALUE / 2;
 
     public RateLimiter(int limit, int maxKeys, Clock clock) {
         this(limit, Duration.ofMinutes(1), maxKeys, clock);
@@ -59,6 +63,12 @@ public final class RateLimiter {
         if (windows.size() < maxKeys) {
             windows.put(key, new Window(now, 1));
             return 0;
+        }
+        // 운영자 알림은 아니다. 새 키가 공용 키로 세어지는 상태를 알 수 있게 한다(리뷰 5).
+        if (now - fullReported >= Duration.ofMinutes(1).toMillis()) {
+            fullReported = now;
+            log.atWarn().addKeyValue("event", "rate_limit_table_full").addKeyValue("limit", limit)
+                    .log("new keys are counted together");
         }
         if (shared == null || ended(shared, now)) {
             shared = new Window(now, 1);

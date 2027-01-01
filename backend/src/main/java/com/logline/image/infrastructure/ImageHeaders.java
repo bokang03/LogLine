@@ -3,10 +3,13 @@ package com.logline.image.infrastructure;
 import com.logline.common.rule.Rule;
 import com.logline.common.rule.RuleViolation;
 import com.logline.image.domain.ImageConverter.Source;
+import java.io.BufferedInputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** 파일의 앞부분과 구획만 읽는다. 이름과 Content-Type은 믿지 않는다(설계 5.1). */
@@ -37,6 +40,42 @@ final class ImageHeaders {
             return Source.WEBP;
         }
         throw unsupported();
+    }
+
+    /**
+     * JPEG의 스캔(SOS) 수. 압축된 본문 안까지 끝 표시(EOI)까지 훑는다. 해독기처럼 구획 밖의 남는 바이트는
+     * 건너뛴다. stopAfter를 넘으면 더 세지 않는다.
+     */
+    static int jpegScans(Path file, int stopAfter) throws IOException {
+        try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
+            int scans = 0;
+            for (int value = in.read(); value >= 0; value = in.read()) {
+                if (value != 0xFF) {
+                    continue;
+                }
+                int marker = in.read();
+                while (marker == 0xFF) {
+                    marker = in.read();
+                }
+                // 본문의 FF 00, 재시작 표시, 시작 표시는 길이가 없다.
+                if (marker == 0x00 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD8)) {
+                    continue;
+                }
+                if (marker < 0 || marker == 0xD9) {
+                    break;
+                }
+                int length = in.read() << 8 | in.read();
+                if (marker == 0xDA && ++scans > stopAfter) {
+                    break;
+                }
+                if (length > 2) {
+                    in.skipNBytes(length - 2);
+                }
+            }
+            return scans;
+        } catch (EOFException broken) {
+            throw unsupported();
+        }
     }
 
     /** 잘린 WebP와 움직이는 WebP를 거절한다. */

@@ -69,7 +69,8 @@ public class ReconcileStorage {
             Alerts.alert("image_orphans_not_deleted",
                     "too many files without a row, nothing deleted: " + orphans.size() + " of " + files.size(), null);
         } else {
-            for (String key : orphans.stream().map(file -> keyOf(file.name())).distinct().toList()) {
+            for (String key : orphans.stream().map(file -> keyOf(file.name()))
+                    .filter(ImageKey::isValid).distinct().toList()) {
                 images.scheduleDeletion(key, started);
                 scheduled++;
             }

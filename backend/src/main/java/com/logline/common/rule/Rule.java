@@ -27,5 +27,9 @@ public enum Rule {
     /** 이미지를 저장하거나 읽을 수 없다. */
     STORAGE_UNAVAILABLE,
     /** 지금은 처리할 차례가 없다. */
-    BUSY
+    BUSY,
+    /** 정화한 본문이 너무 길다. */
+    BODY_TOO_LONG,
+    /** 본문을 안전하게 정화할 수 없다. */
+    SANITIZE_FAILED
 }

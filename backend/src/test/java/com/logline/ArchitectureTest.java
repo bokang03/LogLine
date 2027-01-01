@@ -51,7 +51,9 @@ class ArchitectureTest {
                 Map.entry("layer query", "QueryUsesApi"),
                 Map.entry("presentation-api post", "PresentationUsesOwnApi"),
                 Map.entry("presentation-api post", "PresentationUsesOtherApi"),
-                Map.entry("presentation-api reader", "ReaderUsesOwnApi"));
+                Map.entry("presentation-api reader", "ReaderUsesOwnApi"),
+                Map.entry("sanitized-body-only-from-sanitizer", "BodyWithoutSanitizer"),
+                Map.entry("sanitized-body-only-from-sanitizer", "BodyByReference"));
 
         violations.forEach(violation -> assertThat(
                 rules.get(violation.getKey()).evaluate(FIXTURES).getFailureReport().toString())

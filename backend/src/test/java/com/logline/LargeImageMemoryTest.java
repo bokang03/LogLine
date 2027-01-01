@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
 import java.lang.management.MemoryType;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -54,6 +55,52 @@ class LargeImageMemoryTest extends ImageTestBase {
     @Test
     void tenHugePngsAtOnceNeverRunOutOfMemory(CapturedOutput output) throws Exception {
         upload("png", output);
+    }
+
+    /** 4,900만 픽셀 10스캔은 받고, 5억을 넘는 것은 차례를 기다리기 전에 거절한다. */
+    @Test
+    void progressiveJpegIsAcceptedUpToTheScanLimit() throws Exception {
+        ApiClient client = member("subject-1", "writer");
+        byte[] accepted = TestImages.progressive(TestImages.picture(7000, 7000));
+        assertThat(TestImages.scans(accepted)).isEqualTo(10);
+        long started = System.nanoTime();
+        uploaded(client, accepted);
+        long acceptedMillis = (System.nanoTime() - started) / 1_000_000;
+
+        Path rejected = TestImages.file(files, TestImages.progressive(TestImages.picture(7100, 7100)));
+        started = System.nanoTime();
+        HttpResponse<String> response = client.upload(rejected);
+        System.out.println("scans 7000x7000=" + acceptedMillis + "ms 7100x7100 rejected in "
+                + (System.nanoTime() - started) / 1_000_000 + "ms");
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(422);
+        assertThat(ApiClient.json(response).get("errorCode").asString()).isEqualTo("IMAGE_TOO_LARGE");
+    }
+
+    /** 한 회원이 오래 걸리는 파일을 여러 장 올려도 다른 회원은 남은 한 자리를 쓴다. */
+    @Test
+    void oneMemberCannotTakeBothTurns() throws Exception {
+        ApiClient busy = member("subject-1", "writer");
+        ApiClient other = member("subject-2", "other");
+        Path slow = TestImages.file(files, TestImages.progressive(TestImages.picture(7000, 7000)));
+        String token = busy.token();
+        try (var threads = Executors.newFixedThreadPool(8)) {
+            List<Future<Integer>> uploads = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                uploads.add(threads.submit(() -> busy.upload(slow, token).statusCode()));
+            }
+            Thread.sleep(500);
+            long started = System.nanoTime();
+            HttpResponse<String> response = other.upload(TestImages.file(files, jpeg()));
+            long millis = (System.nanoTime() - started) / 1_000_000;
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> upload : uploads) {
+                statuses.add(upload.get());
+            }
+            System.out.println("turns other=" + response.statusCode() + " " + millis + "ms busy=" + statuses);
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+            assertThat(millis).isLessThan(3_000);
+            assertThat(statuses).allMatch(status -> status == 201 || status == 503);
+        }
     }
 
     private void upload(String format, CapturedOutput output) throws Exception {

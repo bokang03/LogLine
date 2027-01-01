@@ -61,12 +61,23 @@ class ImageIoConverter implements ImageConverter {
                         || (long) width * height > ImageLimits.MAX_PIXELS) {
                     throw new RuleViolation(Rule.IMAGE_TOO_LARGE);
                 }
+                if (format == Source.JPEG) {
+                    checkScans(file, (long) width * height);
+                }
                 return new Inspected(file, format, width, height);
             });
         } catch (RuleViolation e) {
             throw e;
         } catch (IOException | RuntimeException broken) {
             throw ImageHeaders.unsupported();
+        }
+    }
+
+    private static void checkScans(Path file, long pixels) throws IOException {
+        int allowed = (int) Math.min(Integer.MAX_VALUE, ImageLimits.MAX_SCAN_PIXELS / pixels);
+        int scans = ImageHeaders.jpegScans(file, Math.max(1, allowed));
+        if (scans > 1 && scans > allowed) {
+            throw new RuleViolation(Rule.IMAGE_TOO_LARGE);
         }
     }
 

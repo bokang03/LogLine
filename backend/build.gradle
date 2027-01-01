@@ -44,6 +44,9 @@ dependencies {
     // 설계 1.4. WebP는 읽기만 한다.
     implementation 'com.twelvemonkeys.imageio:imageio-webp:3.15.3'
     implementation 'com.twelvemonkeys.imageio:imageio-jpeg:3.15.3'
+    // 설계 1.4. 본문 정화와 해석
+    implementation 'com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer:20261230.1'
+    implementation 'org.jsoup:jsoup:1.24.1'
     implementation 'software.amazon.awssdk:s3:2.61.10'
     // s3에 딸려 오는 것과 같은 판. 연결과 응답 대기 시간을 정하려고 적는다.
     implementation 'software.amazon.awssdk:apache5-client:2.61.10'
