@@ -17,19 +17,19 @@ const TITLES = {
   'GET /': '서비스 소개', 'GET /@{handle}': '블로그 첫 화면', 'GET /@{handle}/posts/{id}': '공개 글 보기', 'GET /p/{shareToken}': '링크 공유 글 보기',
   'GET /@{handle}/timeline/{slug}': '전체 공개 타임라인 보기', 'GET /t/{shareToken}': '링크 공유 타임라인 보기', 'GET /i/{imageKey}': '블로그 화면의 이미지',
   'GET /preview/{token}': '미리보기 화면', 'GET /terms': '이용약관', 'GET /privacy': '개인정보처리방침',
-  'GET /login': '로그인 화면', 'GET /oauth2/authorization/{provider}': '소셜 로그인 시작', 'GET /login/oauth2/code/{provider}': '소셜 로그인 결과 처리',
-  'GET /signup': '가입 화면', 'POST /signup': '가입과 블로그 개설', 'POST /logout': '로그아웃', 'GET /csrf': 'CSRF 토큰 새로 받기', 'GET /account': '계정 화면', 'POST /account/delete': '탈퇴',
-  'GET /blog/settings': '블로그 설정 화면', 'POST /blog/settings': '블로그 이름·소개 변경', 'POST /blog/theme': '테마 변경',
-  'GET /posts': '내 글 목록', 'GET /posts/new': '새 글 쓰기 화면', 'POST /posts': '새 글 만들기', 'GET /posts/{id}/edit': '글 고치기 화면', 'POST /posts/{id}/draft': '임시저장',
-  'POST /posts/{id}/draft/discard': '임시저장 버리기', 'POST /posts/{id}/preview': '미리보기 주소 발급', 'POST /posts/{id}/publish': '발행', 'POST /posts/{id}/visibility': '글 공개 범위 변경',
-  'POST /posts/{id}/trash': '휴지통으로 이동', 'POST /posts/{id}/restore': '휴지통에서 복원', 'POST /posts/{id}/delete': '글 영구 삭제', 'POST /images': '이미지 올리기', 'GET /images/{imageKey}': '내 이미지 보기',
-  'GET /timelines': '내 타임라인 목록', 'GET /timelines/new': '타임라인 만들기 화면', 'GET /synonyms': '유의어 추천', 'POST /timelines/preview': '저장 전 미리보기', 'POST /timelines': '타임라인 만들기',
-  'GET /timelines/{id}': '내 타임라인 보기', 'GET /timelines/{id}/edit': '타임라인 고치기 화면', 'POST /timelines/{id}': '타임라인 수정', 'POST /timelines/{id}/delete': '타임라인 삭제',
-  'POST /timelines/{id}/exclusions': '글 제외·복구', 'GET /timelines/{id}/share': '공유 설정 화면', 'POST /timelines/{id}/visibility': '타임라인 공개 범위 변경',
-  'GET /reports/new': '신고 화면', 'POST /reports': '신고 접수',
-  'GET /admin/reports': '신고 목록', 'GET /admin/reports/{id}': '신고 상세', 'POST /admin/reports/{id}/resolve': '신고 처리', 'POST /admin/posts/{id}/lift': '글 중단 해제',
-  'POST /admin/timelines/{id}/lift': '타임라인 중단 해제', 'POST /admin/blogs/{id}/suspend': '블로그 전체 중단', 'POST /admin/blogs/{id}/lift': '블로그 중단 해제',
-  'GET /blog/css': 'CSS 편집 화면', 'POST /blog/css/preview': 'CSS 미리보기 주소 발급', 'POST /blog/css': 'CSS 저장', 'POST /blog/css/reset': 'CSS 초기화',
+  'GET /oauth2/authorization/{provider}': '소셜 로그인 시작', 'GET /login/oauth2/code/{provider}': '소셜 로그인 결과 처리',
+  'GET /api/session': '로그인 상태와 CSRF 토큰', 'DELETE /api/session': '로그아웃', 'POST /api/signup': '가입과 블로그 개설', 'GET /api/account': '내 계정', 'DELETE /api/account': '탈퇴',
+  'GET /api/blog': '내 블로그 설정 보기', 'PUT /api/blog': '블로그 이름·소개·테마 변경',
+  'GET /api/posts': '내 글 목록', 'POST /api/posts': '새 글 만들기', 'GET /api/posts/{id}': '내 글 상세', 'PUT /api/posts/{id}/draft': '임시저장', 'DELETE /api/posts/{id}/draft': '임시저장 버리기',
+  'PUT /api/posts/{id}/publication': '발행', 'PUT /api/posts/{id}/visibility': '글 공개 범위 변경', 'POST /api/posts/{id}/share-link': '글 공유 링크 새로 만들기', 'POST /api/posts/{id}/previews': '미리보기 주소 발급',
+  'PUT /api/posts/{id}/trash': '휴지통으로 이동', 'DELETE /api/posts/{id}/trash': '휴지통에서 복원', 'DELETE /api/posts/{id}': '글 영구 삭제', 'POST /api/images': '이미지 올리기', 'GET /api/images/{imageKey}': '내 이미지 보기',
+  'GET /api/synonyms': '유의어 추천', 'GET /api/timeline-matches': '저장 전 미리보기', 'GET /api/timelines': '내 타임라인 목록', 'POST /api/timelines': '타임라인 만들기', 'GET /api/timelines/{id}': '내 타임라인 상세',
+  'PUT /api/timelines/{id}': '타임라인 수정', 'DELETE /api/timelines/{id}': '타임라인 삭제', 'GET /api/timelines/{id}/entries': '타임라인의 글 카드', 'GET /api/timelines/{id}/exclusions': '제외한 글 목록',
+  'PUT /api/timelines/{id}/exclusions/{postId}': '글 제외', 'DELETE /api/timelines/{id}/exclusions/{postId}': '글 제외 취소', 'PUT /api/timelines/{id}/visibility': '타임라인 공개 범위 변경', 'POST /api/timelines/{id}/share-link': '타임라인 공유 링크 새로 만들기',
+  'GET /api/report-targets': '신고 대상 확인', 'POST /api/reports': '신고 접수',
+  'GET /api/admin/reports': '신고 목록', 'GET /api/admin/reports/{id}': '신고 상세', 'POST /api/admin/reports/{id}/previews': '신고된 글 미리보기', 'PUT /api/admin/reports/{id}/decision': '신고 처리',
+  'PUT /api/admin/posts/{id}/suspension': '글 중단 해제', 'PUT /api/admin/timelines/{id}/suspension': '타임라인 중단 해제', 'PUT /api/admin/blogs/{id}/suspension': '블로그 전체 중단·해제',
+  'GET /api/blog/css': '내 CSS 보기', 'POST /api/blog/css/previews': 'CSS 미리보기 주소 발급', 'PUT /api/blog/css': 'CSS 저장', 'DELETE /api/blog/css': 'CSS 초기화',
   'GET /@{handle}/style/{version}.css': '적용된 CSS', 'GET /preview/{token}/style.css': '미리보기 CSS',
 };
 // 거의 모든 주소에 있어 표 대신 한 줄로 적는 오류
@@ -53,14 +53,14 @@ function parse() {
       if (!inApi) { if (line.trim() !== '---') notes.push(line); continue; }
       if (/^\|\s*:?-/.test(line)) continue;
       const c = cellsOf(line);
-      const m = c[0]?.match(/^`(GET|POST) ([^`]+)`( \(JSON\))?$/);
+      const m = c[0]?.match(/^`(GET|POST|PUT|PATCH|DELETE) ([^`]+)`$/);
       if (c.length !== 5 || !m) { problems.push(`표 형식 오류: ${line.slice(0, 80)}`); continue; }
       const errors = c[4].split(/, (?=\d{3} `)/).map(e => {
         const x = e.match(/^(\d{3}) `([A-Z_]+)`\((.+)\)$/);
         if (!x) problems.push(`${m[1]} ${m[2]}: 오류 형식 "${e}"`);
         return x ? x.slice(1) : [e, '?', ''];
       });
-      items.push({ key: `${m[1]} ${m[2]}`, m: m[1], p: m[2], json: !!m[3], auth: c[1], req: c[2], ok: c[3], errors });
+      items.push({ key: `${m[1]} ${m[2]}`, m: m[1], p: m[2], json: m[2].startsWith('/api/'), auth: c[1], req: c[2], ok: c[3], errors });
     }
     return { head, items, notes: notes.join('\n') };
   });
@@ -71,8 +71,9 @@ const all = sections.flatMap(s => s.items);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 function md(text) {
-  return text.trim().split(/\n{2,}/).filter(Boolean).map(b => {
+  return text.trim().replace(/```\w*\n([\s\S]*?)\n```/g, (_, c) => '```' + c.replace(/\n\s*/g, ' ')).split(/\n{2,}/).filter(Boolean).map(b => {
     const l = b.split('\n');
+    if (b.startsWith('```')) return `<p class="ep"><code>${esc(b.slice(3))}</code></p>`;
     if (l[0].startsWith('|')) return `<table class="params"><thead><tr>${cellsOf(l[0]).map(c => `<th>${fmt(c)}</th>`).join('')}</tr></thead><tbody>${l.slice(2).map(r => `<tr>${cellsOf(r).map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     if (l[0].startsWith('- ')) return `<ul>${l.map(x => `<li>${fmt(x.slice(2))}</li>`).join('')}</ul>`;
     return `<p>${fmt(l.join(' '))}</p>`;
@@ -101,12 +102,12 @@ table{width:100%;border-collapse:collapse;margin:8px 0;font-size:.92em}th,td{tex
 .toc td:nth-child(1){width:32px}.toc td:nth-child(2){width:52px}.toc td:nth-child(5){width:64px}.toc .grp th{padding-top:12px;color:#1f5a4c;font-size:1.05em;break-after:avoid}
 article{margin:0 0 22px;break-inside:avoid}article.long{break-inside:auto}
 .no{display:inline-block;min-width:28px;color:#1f5a4c}.auth{float:right;font-size:12px;font-weight:400;color:#56616b}
-.ep{margin:4px 0 6px;padding:5px 10px;background:#eef3f1}.ep b{display:inline-block;min-width:44px;color:#1f5a4c}
-.params th:nth-child(1){width:23%}.params th:nth-child(2){width:9%}.params th:nth-child(3){width:15%}
+.ep{margin:4px 0 6px;padding:5px 10px;background:#eef3f1}.ep b{display:inline-block;min-width:56px;color:#1f5a4c}
+.params th:nth-child(1){width:20%}.params th:nth-child(2):not(:last-child){width:16%}
 .errs th:nth-child(1){width:9%}.errs th:nth-child(2){width:38%}
 .ok b{margin-right:6px}.sep{margin:0 8px;color:#8b959e}.note{color:#3f4a53}
 .prop{white-space:nowrap;font-size:.85em;color:#8a4b00;border:1px solid #c98a3c;border-radius:3px;padding:0 4px}
-@media print{body{max-width:none;padding:0;font-size:9.5pt;line-height:1.5}h1{font-size:20pt}h2{font-size:14pt;margin-top:0}h3{font-size:11pt}.auth{font-size:9pt}.group h2{margin-top:9mm}.overview{break-before:page;break-after:page}.toc{font-size:8.3pt}.toc td{padding-top:1.4px;padding-bottom:1.4px}.toc .grp th{padding-top:7px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{body{max-width:none;padding:0;font-size:9.5pt;line-height:1.5}h1{font-size:20pt}h2{font-size:14pt;margin-top:0}h3{font-size:11pt}.auth{font-size:9pt}.group h2{margin-top:9mm}.overview{margin-top:9mm;break-after:page}.toc{font-size:8.3pt}.toc td{padding-top:1.4px;padding-bottom:1.4px}.toc .grp th{padding-top:7px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 .detail{margin:0 0 22px;padding-top:8px;border-top:1px solid #1f5a4c}</style></head><body>
 <h1>LogLine API 명세서</h1>
@@ -114,15 +115,15 @@ article{margin:0 0 22px;break-inside:avoid}article.long{break-inside:auto}
 <h2>공통 규칙</h2>
 <table><thead><tr><th style="width:18%">구분</th><th style="width:34%">주소</th><th>용도</th></tr></thead><tbody>
 <tr><td>블로그 주소</td><td><code>https://logline.kr</code></td><td>방문자가 글과 타임라인을 보는 곳. 로그인 쿠키와 스크립트가 없고 읽기만 됩니다.</td></tr>
-<tr><td>작업 주소</td><td><code>https://app.logline.kr</code></td><td>로그인, 글쓰기, 관리, 신고, 운영자 화면</td></tr></tbody></table>
+<tr><td>작업 주소</td><td><code>https://app.logline.kr</code></td><td>React 화면과 <code>/api/</code> JSON API. 로그인, 글쓰기, 관리, 신고, 운영자</td></tr></tbody></table>
 ${md(sections.find(s => !s.items.length)?.notes ?? '')}
 <table class="errs"><thead><tr><th>상태</th><th>공통 오류</th><th>언제</th></tr></thead><tbody>
-<tr><td>303·401</td><td><code>LOGIN_REQUIRED</code></td><td>로그인하지 않음. 화면은 <code>/login</code>으로 이동(303), HTMX와 JSON은 401</td></tr>
+<tr><td>401</td><td><code>LOGIN_REQUIRED</code></td><td>로그인하지 않음</td></tr>
 <tr><td>403</td><td><code>CSRF_INVALID</code></td><td>CSRF 토큰이 없거나 다른 Origin에서 보냄</td></tr>
 <tr><td>503</td><td><code>BUSY</code></td><td>같은 블로그의 다른 작업을 2초 넘게 기다림. 다시 시도</td></tr></tbody></table>
 <p>절 번호는 설계 문서와 같습니다. 4장 이후의 번호는 설계 문서에서 찾아볼 수 있습니다.</p>
 <div class="overview"><h2>전체 목록 (${all.length}개)</h2><table class="toc">${toc}</table></div>
-${detail}</body></html>`;
+${detail}${sections.filter(s => !s.items.length).slice(1).map(s => `<section class="group"><h2>${esc(s.head)}</h2>${md(s.notes)}</section>`).join('')}</body></html>`;
 }
 
 function build() {
@@ -144,9 +145,9 @@ function check() {
   for (const k of keys) if (!TITLES[k]) fail.push(`이름 없는 주소: ${k}`);
   for (const k of Object.keys(TITLES)) if (!keys.includes(k)) fail.push(`설계 문서에 없는 주소: ${k}`);
   for (const k of new Set(keys)) if (keys.filter(x => x === k).length > 1) fail.push(`중복된 주소: ${k}`);
-  for (const x of all) if (x.m === 'POST' && !x.errors.some(e => e[1] === 'CSRF_INVALID')) fail.push(`${x.key}: CSRF_INVALID 누락`);
+  for (const x of all) if (x.m !== 'GET' && !x.errors.some(e => e[1] === 'CSRF_INVALID')) fail.push(`${x.key}: CSRF_INVALID 누락`);
   // 설계 문서 안에 메서드와 함께 적힌 주소가 표에도 있는지 본다
-  for (const [, m, p] of design.matchAll(/`(GET|POST) (\/[^`]*)`/g)) if (!keys.includes(`${m} ${p}`)) fail.push(`본문에는 있지만 3장 표에 없음: ${m} ${p}`);
+  for (const [, m, p] of design.matchAll(/`(GET|POST|PUT|PATCH|DELETE) (\/[^`]*)`/g)) if (!keys.includes(`${m} ${p}`)) fail.push(`본문에는 있지만 3장 표에 없음: ${m} ${p}`);
   if (!existsSync(htmlFile) || readFileSync(htmlFile, 'utf8') !== render()) fail.push('HTML이 최신이 아님. 다시 만들어야 함');
   if (!existsSync(pdfFile) || readFileSync(pdfFile).subarray(0, 5).toString() !== '%PDF-') fail.push('PDF가 없거나 손상됨');
   else if (statSync(pdfFile).mtimeMs < statSync(htmlFile).mtimeMs) fail.push('PDF가 HTML보다 오래됨');
