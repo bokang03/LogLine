@@ -84,6 +84,8 @@ tasks.named('bootRun') {
     dependsOn checkDocker
     classpath += sourceSets.local.output
     systemProperty 'spring.profiles.active', 'local'
+    // .env, compose.yaml, .local/은 저장소 맨 위에 있다.
+    workingDir = rootDir
 }
 
 tasks.named('test') {
