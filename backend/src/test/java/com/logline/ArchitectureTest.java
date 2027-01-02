@@ -53,7 +53,10 @@ class ArchitectureTest {
                 Map.entry("presentation-api post", "PresentationUsesOtherApi"),
                 Map.entry("presentation-api reader", "ReaderUsesOwnApi"),
                 Map.entry("sanitized-body-only-from-sanitizer", "BodyWithoutSanitizer"),
-                Map.entry("sanitized-body-only-from-sanitizer", "BodyByReference"));
+                Map.entry("sanitized-body-only-from-sanitizer", "BodyByReference"),
+                Map.entry("restore-only-from-shown-bodies", "RestoresStoredBody"),
+                Map.entry("shown-bodies-only-in-post", "ShowsStoredBody"),
+                Map.entry("stored-body-only-from-db", "MakesStoredBody"));
 
         violations.forEach(violation -> assertThat(
                 rules.get(violation.getKey()).evaluate(FIXTURES).getFailureReport().toString())

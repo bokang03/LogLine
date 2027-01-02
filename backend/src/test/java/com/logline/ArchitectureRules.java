@@ -100,6 +100,22 @@ final class ArchitectureRules {
                 .that().doNotHaveFullyQualifiedName(root + ".post.infrastructure.OwaspBodySanitizer")
                 .should(notCreate(body)));
 
+        // 7. 저장한 HTML을 읽는 길은 하나다(설계 4.2). restore는 ShownBodies만, ShownBodies는 post의
+        // application만 부른다. 방문자 화면(7번 작업)을 더할 때 여기에 적는다.
+        String sanitizer = root + ".post.domain.BodySanitizer";
+        String shown = root + ".post.application.ShownBodies";
+        rules.put("restore-only-from-shown-bodies", classes()
+                .that().doNotHaveFullyQualifiedName(shown)
+                .and().doNotHaveFullyQualifiedName(root + ".post.infrastructure.OwaspBodySanitizer")
+                .should(notCall(sanitizer, "restore")));
+        rules.put("shown-bodies-only-in-post", noClasses()
+                .that().resideOutsideOfPackage(root + ".post.application..")
+                .should().dependOnClassesThat().haveFullyQualifiedName(shown));
+        // 8. DB에서 읽은 본문이라는 값은 DB를 읽는 곳만 만든다.
+        rules.put("stored-body-only-from-db", classes()
+                .that().resideOutsideOfPackage(root + ".post.infrastructure..")
+                .should(notCreate(root + ".post.domain.StoredBody")));
+
         rules.replaceAll((name, rule) -> rule.allowEmptyShould(true));
         return rules;
     }
@@ -112,6 +128,18 @@ final class ArchitectureRules {
                                 type.getConstructorReferencesFromSelf().stream())
                         .filter(access -> access.getTargetOwner().getName().equals(target))
                         .filter(access -> !type.getName().equals(target))
+                        .forEach(access -> events.add(SimpleConditionEvent.violated(type, access.getDescription())));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notCall(String owner, String method) {
+        return new ArchCondition<>("not call " + owner + "." + method) {
+            @Override
+            public void check(JavaClass type, ConditionEvents events) {
+                Stream.concat(type.getMethodCallsFromSelf().stream(), type.getMethodReferencesFromSelf().stream())
+                        .filter(access -> access.getTarget().getName().equals(method))
+                        .filter(access -> access.getTargetOwner().isAssignableTo(owner))
                         .forEach(access -> events.add(SimpleConditionEvent.violated(type, access.getDescription())));
             }
         };

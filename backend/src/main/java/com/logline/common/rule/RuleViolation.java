@@ -9,6 +9,7 @@ public final class RuleViolation extends RuntimeException {
     private final Rule rule;
     private final transient Map<String, Object> details;
     private final transient List<InvalidField> fields;
+    private boolean limit;
 
     public RuleViolation(Rule rule) {
         this(rule, Map.of());
@@ -31,6 +32,17 @@ public final class RuleViolation extends RuntimeException {
 
     public static RuleViolation invalid(List<InvalidField> fields) {
         return new RuleViolation(Rule.INVALID_INPUT, Map.of(), List.copyOf(fields));
+    }
+
+    /** 크기나 태그 수 한도에 걸린 거부. 응답은 같고 운영자에게 알리지 않는다(설계 6.2). */
+    public static RuleViolation atLimit(Rule rule) {
+        RuleViolation violation = new RuleViolation(rule);
+        violation.limit = true;
+        return violation;
+    }
+
+    public boolean limit() {
+        return limit;
     }
 
     public Rule rule() {

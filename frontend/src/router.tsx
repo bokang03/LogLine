@@ -5,11 +5,11 @@ import { LoginScreen } from './features/account/LoginScreen';
 import { MemberOnly } from './features/account/MemberOnly';
 import { SignupScreen } from './features/account/SignupScreen';
 import { BlogSettingsScreen } from './features/blog/BlogSettingsScreen';
+import { PostsScreen } from './features/post/PostsScreen';
 import { Frame } from './shared/Frame';
 import { ScreenError } from './shared/ScreenError';
 
 const SCREENS: [string, string][] = [
-  ['posts', '내 글'],
   ['posts/new', '글쓰기'],
   ['posts/:id/edit', '글쓰기'],
   ['timelines', '타임라인'],
@@ -56,6 +56,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'blog/settings', element: <BlogSettingsScreen /> },
           { path: 'account', element: <AccountScreen /> },
+          { path: 'posts', element: <PostsScreen /> },
           ...SCREENS.map(([path, title]) => ({ path, element: <ComingSoon title={title} /> })),
         ],
       },

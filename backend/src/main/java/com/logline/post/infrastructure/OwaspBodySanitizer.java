@@ -9,7 +9,10 @@ import com.logline.post.domain.SanitizedPost;
 import java.nio.charset.StandardCharsets;
 import java.text.BreakIterator;
 import java.text.Normalizer;
+import com.logline.common.work.ConversionTurns;
 import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.regex.MatchResult;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -65,6 +68,10 @@ class OwaspBodySanitizer implements BodySanitizer {
     private static final Pattern LINK = Pattern.compile("(?is)(?:https?://|mailto:).*");
     private static final Pattern BRACE_GUARD = Pattern.compile("\\{\u200B(?=\\{|\\z)");
     private static final int MAX_LINK = 2000;
+    private static final String NUMBER = "((?:\\d{1,3}(?:\\.\\d{1,10})?|\\.\\d{1,10})%?)";
+    private static final Pattern RGB = Pattern.compile("(?i)(?<![a-z-])rgba?\\(\\s{0,10}" + NUMBER
+            + "\\s{0,10}[,\\s]\\s{0,10}" + NUMBER + "\\s{0,10}[,\\s]\\s{0,10}" + NUMBER
+            + "(?:\\s{0,10}[,/]\\s{0,10}" + NUMBER + ")?\\s{0,10}\\)");
     private static final Pattern PROPERTY = Pattern.compile("[a-z-]{1,40}");
     private static final Pattern SPACES = Pattern.compile("[\\s\\p{Z}]+");
 
@@ -100,7 +107,10 @@ class OwaspBodySanitizer implements BodySanitizer {
                     "border-collapse", "width", "max-width", "vertical-align", "list-style-type")))
             .toFactory();
 
-    private final Semaphore turns = new Semaphore(CONCURRENT, true);
+    /** 사용자가 기다리는 계산의 차례 */
+    final ConversionTurns turns = new ConversionTurns(CONCURRENT, TimeUnit.SECONDS.toMillis(TURN_WAIT_SECONDS));
+    /** 배경 작업의 차례. 사용자의 자리를 쓰지 않아 저장이 배경 작업을 기다리지 않는다. */
+    final Semaphore background = new Semaphore(1, true);
 
     @Override
     public int version() {
@@ -109,14 +119,32 @@ class OwaspBodySanitizer implements BodySanitizer {
 
     @Override
     public List<String> imageKeys(String html) {
+        return imageKeys(turns::acquireShared, html);
+    }
+
+    @Override
+    public List<String> imageKeys(long memberId, String html) {
+        return imageKeys(() -> turns.acquire(memberId), html);
+    }
+
+    private List<String> imageKeys(Waiting turn, String html) {
         requireSmallEnough(html);
-        return computing(() -> keys(parse(normalized(html))));
+        return computing(turn, () -> keys(parse(normalized(html))));
     }
 
     @Override
     public SanitizedPost sanitize(String html, Set<String> usableImages) {
+        return sanitize(turns::acquireShared, html, usableImages);
+    }
+
+    @Override
+    public SanitizedPost sanitize(long memberId, String html, Set<String> usableImages) {
+        return sanitize(() -> turns.acquire(memberId), html, usableImages);
+    }
+
+    private SanitizedPost sanitize(Waiting turn, String html, Set<String> usableImages) {
         requireSmallEnough(html);
-        return computing(() -> {
+        return computing(turn, () -> {
             Removals removals = new Removals();
             SanitizedPost result = verified(normalized(html), usableImages, removals);
             // 저장한 것을 다시 저장할 수 있어야 한다.
@@ -128,9 +156,16 @@ class OwaspBodySanitizer implements BodySanitizer {
     @Override
     public SanitizedPost resanitize(String storedHtml) {
         return computing(() -> {
-            String html = normalized(storedHtml);
-            return verified(html, Set.copyOf(keys(parse(html))), new Removals());
-        });
+            if (!background.tryAcquire(TURN_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                return null;
+            }
+            return background::release;
+        }, () -> again(storedHtml));
+    }
+
+    private static SanitizedPost again(String storedHtml) {
+        String html = normalized(storedHtml);
+        return verified(html, Set.copyOf(keys(parse(html))), new Removals());
     }
 
     @Override
@@ -138,24 +173,32 @@ class OwaspBodySanitizer implements BodySanitizer {
         if (storedVersion == VERSION) {
             return new SanitizedBody(storedHtml, VERSION);
         }
-        return resanitize(storedHtml).body();
+        // 읽는 사람이 기다리므로 사용자의 자리에서 계산한다.
+        return computing(turns::acquireShared, () -> again(storedHtml)).body();
     }
 
-    /** 트랜잭션 밖에서, 동시에 두 건까지만 계산한다. 어떤 실패도 저장 거부가 된다. */
-    private <T> T computing(Supplier<T> work) {
+    private interface Waiting {
+        /** 차례를 얻지 못하면 null */
+        ConversionTurns.Turn get() throws InterruptedException;
+    }
+
+    /** 트랜잭션 밖에서, 차례를 얻은 뒤에 계산한다. 어떤 실패도 저장 거부가 된다. */
+    private static <T> T computing(Waiting waiting, Supplier<T> work) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("sanitizer must not be called inside a database transaction");
         }
+        ConversionTurns.Turn turn;
         try {
-            if (!turns.tryAcquire(TURN_WAIT_SECONDS, TimeUnit.SECONDS)) {
-                throw new RuleViolation(Rule.BUSY);
-            }
+            turn = waiting.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuleViolation(Rule.BUSY);
         }
+        if (turn == null) {
+            throw new RuleViolation(Rule.BUSY);
+        }
         long started = System.nanoTime();
-        try {
+        try (turn) {
             T result = work.get();
             // 계산 중인 스레드는 멈출 수 없다. 오래 걸릴 입력은 앞에서 거르고, 넘었으면 결과를 버린다.
             if (System.nanoTime() - started > TIME_LIMIT_NANOS) {
@@ -166,19 +209,17 @@ class OwaspBodySanitizer implements BodySanitizer {
             throw e;
         } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
             throw new RuleViolation(Rule.SANITIZE_FAILED);
-        } finally {
-            turns.release();
         }
     }
 
     private static void requireSmallEnough(String html) {
         if (html.length() > MAX_INPUT_CHARS) {
-            throw new RuleViolation(Rule.SANITIZE_FAILED);
+            throw RuleViolation.atLimit(Rule.SANITIZE_FAILED);
         }
         int brackets = 0;
         for (int at = html.indexOf('<'); at >= 0; at = html.indexOf('<', at + 1)) {
             if (++brackets > MAX_ANGLE_BRACKETS) {
-                throw new RuleViolation(Rule.SANITIZE_FAILED);
+                throw RuleViolation.atLimit(Rule.SANITIZE_FAILED);
             }
         }
     }
@@ -233,7 +274,9 @@ class OwaspBodySanitizer implements BodySanitizer {
                 }
             }
         }
+        hexColors(input, removals);
         Map<String, Integer> declared = declarations(input);
+        int borderParts = borderParts(input);
         String allowed = POLICY.sanitize(input.body().html(), removals, null);
         if (allowed.length() > 8 * SanitizedBody.MAX_BYTES) {
             throw new RuleViolation(Rule.BODY_TOO_LONG);
@@ -246,7 +289,81 @@ class OwaspBodySanitizer implements BodySanitizer {
         Map<String, Integer> kept = declarations(output);
         declared.forEach((property, count) -> removals.add(Removal.Kind.STYLE, property,
                 count - kept.getOrDefault(property, 0)));
+        // 선언은 남고 그 안의 색 같은 일부만 빠지는 경우
+        if (kept.getOrDefault("border", 0).equals(declared.getOrDefault("border", 0))
+                && borderParts(output) < borderParts) {
+            removals.add(Removal.Kind.STYLE, "border", 1);
+        }
         return output.body().html();
+    }
+
+    /**
+     * 편집기와 브라우저가 적는 rgb(), 불투명한 rgba()를 #rrggbb로 바꾼다. OWASP가 지우기 때문이다. 반투명한
+     * 색은 지우고 알린다. border처럼 다른 값과 함께 쓰면 색만 지운다.
+     */
+    private static void hexColors(Document input, Removals removals) {
+        for (Element element : input.body().select("[style]")) {
+            String style = element.attr("style");
+            if (!RGB.matcher(style).find()) {
+                continue;
+            }
+            List<String> declarations = new ArrayList<>();
+            for (String declaration : style.split(";")) {
+                int colon = declaration.indexOf(':');
+                boolean[] translucent = new boolean[1];
+                String value = RGB.matcher(declaration.substring(colon + 1)).replaceAll(color -> {
+                    String hex = hex(color);
+                    translucent[0] |= hex.isEmpty();
+                    return hex;
+                });
+                if (translucent[0]) {
+                    String property = declaration.substring(0, Math.max(colon, 0)).strip().toLowerCase(Locale.ROOT);
+                    removals.add(Removal.Kind.STYLE, PROPERTY.matcher(property).matches() ? property : "other", 1);
+                    if (!property.startsWith("border") || value.isBlank()) {
+                        continue;
+                    }
+                }
+                declarations.add(declaration.substring(0, colon + 1) + value);
+            }
+            if (declarations.isEmpty()) {
+                element.removeAttr("style");
+            } else {
+                element.attr("style", String.join(";", declarations));
+            }
+        }
+    }
+
+    /** 반투명하면 빈 글. 범위를 벗어난 값은 브라우저처럼 자른다. */
+    private static String hex(MatchResult color) {
+        String alpha = color.group(4);
+        if (alpha != null && amount(alpha, 1) < 1) {
+            return "";
+        }
+        StringBuilder hex = new StringBuilder("#");
+        for (int part = 1; part <= 3; part++) {
+            long value = Math.clamp(Math.round(amount(color.group(part), 255)), 0, 255);
+            hex.append(HexFormat.of().toHexDigits((byte) value));
+        }
+        return hex.toString();
+    }
+
+    private static double amount(String text, double full) {
+        return text.endsWith("%")
+                ? Double.parseDouble(text.substring(0, text.length() - 1)) * full / 100
+                : Double.parseDouble(text);
+    }
+
+    private static int borderParts(Document document) {
+        int parts = 0;
+        for (Element element : document.body().select("[style]")) {
+            for (String declaration : element.attr("style").split(";")) {
+                int colon = declaration.indexOf(':');
+                if (colon > 0 && declaration.substring(0, colon).strip().equalsIgnoreCase("border")) {
+                    parts += SPACES.split(declaration.substring(colon + 1).strip()).length;
+                }
+            }
+        }
+        return parts;
     }
 
     /**

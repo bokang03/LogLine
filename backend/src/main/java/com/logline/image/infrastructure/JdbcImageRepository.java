@@ -105,6 +105,29 @@ class JdbcImageRepository implements ImageRepository {
     }
 
     @Override
+    public Set<Long> imagesOf(long postId) {
+        return new HashSet<>(db.sql("SELECT image_id FROM post_images WHERE post_id = ?")
+                .param(postId).query(Long.class).list());
+    }
+
+    @Override
+    public Set<Long> publishedImages(long postId) {
+        return new HashSet<>(db.sql("SELECT image_id FROM post_images WHERE post_id = ? AND in_published")
+                .param(postId).query(Long.class).list());
+    }
+
+    @Override
+    public void deleteUnused(long blogId, Collection<Long> imageIds) {
+        if (imageIds.isEmpty()) {
+            return;
+        }
+        db.sql("DELETE FROM images WHERE blog_id = :blogId AND id IN (:ids)"
+                        + " AND NOT EXISTS (SELECT 1 FROM post_images p WHERE p.image_id = images.id)")
+                .param("blogId", blogId).param("ids", imageIds)
+                .update();
+    }
+
+    @Override
     public List<Long> blogsWithRemovable(Instant unusedBefore, Instant pendingBefore) {
         return db.sql("SELECT DISTINCT blog_id FROM images WHERE " + REMOVABLE)
                 .param("unused", Timestamp.from(unusedBefore)).param("pending", Timestamp.from(pendingBefore))

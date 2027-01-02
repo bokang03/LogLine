@@ -39,6 +39,14 @@ public interface ImageRepository {
     /** 글의 연결을 바꾸고, 영향받은 이미지의 unused_since를 맞춘다. 값은 {발행본, 임시저장}. */
     void replaceLinks(long postId, Map<Long, boolean[]> links, Instant now);
 
+    Set<Long> imagesOf(long postId);
+
+    /** 발행본이 쓰는 이미지 */
+    Set<Long> publishedImages(long postId);
+
+    /** 준 것 중 어떤 글도 쓰지 않는 이미지를 지운다. */
+    void deleteUnused(long blogId, Collection<Long> imageIds);
+
     // 정리
 
     List<Long> blogsWithRemovable(Instant unusedBefore, Instant pendingBefore);

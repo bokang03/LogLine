@@ -16,6 +16,31 @@ export type Account = {
   quotaBytes: number;
 };
 
+export type Visibility = 'PUBLIC' | 'UNLISTED' | 'PRIVATE';
+
+// 설계 3.5의 글. 화면이 쓰는 값만 적는다.
+export type PostItem = {
+  id: number;
+  title: string;
+  state: 'DRAFT' | 'PUBLISHED';
+  visibility: Visibility;
+  hasDraft: boolean;
+  suspended: boolean;
+  trashedAt: string | null;
+  purgeAt: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+};
+
+export type PostPage = { items: PostItem[]; nextCursor: string | null };
+
+export type ShareState = { visibility: Visibility; url: string | null };
+
+export type PostDetail = {
+  share: ShareState;
+  suspension: { notice: string; since: string } | null;
+};
+
 export type Blog = {
   handle: string;
   name: string;

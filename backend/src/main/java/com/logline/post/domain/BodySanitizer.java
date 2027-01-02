@@ -15,10 +15,19 @@ public interface BodySanitizer {
     /** 본문이 가리키는 이미지 키. 호출자가 짧은 트랜잭션에서 쓸 수 있는지 확인해 sanitize에 넘긴다. */
     List<String> imageKeys(String html);
 
+    /** 회원의 저장. 한 회원은 계산의 한 자리만 쓴다. */
+    List<String> imageKeys(long memberId, String html);
+
     /** 사용자가 보낸 본문. usableImages에 없는 이미지는 지운다. */
     SanitizedPost sanitize(String html, Set<String> usableImages);
 
-    /** 저장해 둔 본문을 지금 규칙으로 다시 정화한다. 이미지는 빼지 않는다. */
+    /** 회원의 저장. 한 회원은 계산의 한 자리만 쓴다. */
+    SanitizedPost sanitize(long memberId, String html, Set<String> usableImages);
+
+    /**
+     * 저장해 둔 본문을 지금 규칙으로 다시 정화한다. 이미지는 빼지 않는다. 배경 작업용이며 사용자의 저장과
+     * 자리를 나누지 않는다.
+     */
     SanitizedPost resanitize(String storedHtml);
 
     /**

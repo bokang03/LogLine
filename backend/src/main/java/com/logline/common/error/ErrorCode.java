@@ -77,6 +77,13 @@ public enum ErrorCode {
             case BUSY -> BUSY;
             case BODY_TOO_LONG -> BODY_TOO_LONG;
             case SANITIZE_FAILED -> SANITIZE_FAILED;
+            case NOT_FOUND -> NOT_FOUND;
+            case LOGIN_REQUIRED -> LOGIN_REQUIRED;
+            case POST_TRASHED -> POST_TRASHED;
+            case NOT_PUBLISHED -> NOT_PUBLISHED;
+            case SHARING_BLOCKED -> SHARING_BLOCKED;
+            case NOT_UNLISTED -> NOT_UNLISTED;
+            case NOT_IN_TRASH -> NOT_IN_TRASH;
         };
     }
 

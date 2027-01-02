@@ -10,6 +10,7 @@ import com.logline.post.domain.StaleBodies;
 import com.logline.post.domain.StaleBodies.StaleBody;
 import java.util.List;
 import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -42,9 +43,21 @@ public class ResanitizeBodies {
             initialDelayString = "${logline.post.resanitize-interval:10s}")
     public int run() {
         int version = sanitizer.version();
-        return each(bodies.published(version, failures.recent(), BATCH), bodies::replacePublished)
-                + each(bodies.drafts(version, failures.recent(), BATCH),
+        // 한쪽 조회가 실패해도 다른 쪽은 처리한다.
+        return each(read("published", () -> bodies.published(version, failures.recent(), BATCH)),
+                        bodies::replacePublished)
+                + each(read("draft", () -> bodies.drafts(version, failures.recent(), BATCH)),
                         (read, result) -> bodies.replaceDraft(read, result.body()));
+    }
+
+    private static List<StaleBody> read(String target, Supplier<List<StaleBody>> query) {
+        try {
+            return query.get();
+        } catch (RuntimeException e) {
+            log.atWarn().addKeyValue("event", "resanitize_query_failed").addKeyValue("target", target)
+                    .addKeyValue("error", e.getClass().getSimpleName()).log("will try again");
+            return List.of();
+        }
     }
 
     private int each(List<StaleBody> stale, BiPredicate<StaleBody, SanitizedPost> replace) {

@@ -22,7 +22,7 @@ class JdbcStaleBodies implements StaleBodies {
         return find("""
                 SELECT p.id, p.blog_id, p.body_html FROM posts p
                 WHERE p.sanitizer_version < :version AND p.body_html IS NOT NULL
-                  AND p.id <> ALL(CAST(:skip AS bigint[]))
+                  AND p.id NOT IN (SELECT unnest(CAST(:skip AS bigint[])))
                 ORDER BY p.id LIMIT :limit""", currentVersion, skip, limit);
     }
 
@@ -31,7 +31,7 @@ class JdbcStaleBodies implements StaleBodies {
         return find("""
                 SELECT p.id, p.blog_id, d.body_html FROM post_drafts d JOIN posts p ON p.id = d.post_id
                 WHERE d.sanitizer_version < :version
-                  AND p.id <> ALL(CAST(:skip AS bigint[]))
+                  AND p.id NOT IN (SELECT unnest(CAST(:skip AS bigint[])))
                 ORDER BY p.id LIMIT :limit""", currentVersion, skip, limit);
     }
 

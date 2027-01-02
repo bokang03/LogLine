@@ -1,4 +1,4 @@
-package com.logline.image.application;
+package com.logline.common.work;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

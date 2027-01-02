@@ -42,6 +42,29 @@ class LinkImages implements ImageUsage {
         images.replaceLinks(postId, links, clock.instant());
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void replaceDraft(long blogId, long postId, Collection<String> draftKeys) {
+        Set<Long> published = images.publishedImages(postId);
+        Map<Long, boolean[]> links = new HashMap<>();
+        published.forEach(id -> links.put(id, new boolean[] {true, false}));
+        images.readyIds(blogId, valid(draftKeys)).forEach((key, id) ->
+                links.put(id, new boolean[] {published.contains(id), true}));
+        images.replaceLinks(postId, links, clock.instant());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Set<Long> imagesOf(long postId) {
+        return images.imagesOf(postId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteUnused(long blogId, Collection<Long> imageIds) {
+        images.deleteUnused(blogId, imageIds);
+    }
+
     private static List<String> valid(Collection<String> keys) {
         return keys.stream().filter(ImageKey::isValid).distinct().toList();
     }

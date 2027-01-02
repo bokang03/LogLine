@@ -4,6 +4,7 @@ import com.logline.common.rule.Rule;
 import com.logline.common.rule.RuleViolation;
 import com.logline.post.domain.BodySanitizer;
 import com.logline.post.domain.SanitizedBody;
+import com.logline.post.domain.StoredBody;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -22,13 +23,13 @@ public class ShownBodies {
         this.failures = failures;
     }
 
-    public Optional<SanitizedBody> of(long postId, String storedHtml, int storedVersion) {
+    public Optional<SanitizedBody> of(StoredBody stored) {
         try {
-            return Optional.of(sanitizer.restore(storedHtml, storedVersion));
+            return Optional.of(sanitizer.restore(stored.html(), stored.version()));
         } catch (RuleViolation e) {
             // 차례가 없는 것은 글의 문제가 아니다.
             if (e.rule() != Rule.BUSY) {
-                failures.add(postId, storedHtml.length());
+                failures.add(stored.postId(), stored.html().length());
             }
             return Optional.empty();
         }

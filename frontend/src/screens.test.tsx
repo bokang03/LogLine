@@ -37,7 +37,6 @@ function open(path: string, table: RouteObject[] = routes) {
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 test.each([
-  ['/posts', '내 글'],
   ['/posts/3/edit', '글쓰기'],
   ['/timelines/new', '타임라인 만들기'],
   ['/reports/new', '신고'],

@@ -7,6 +7,9 @@ import com.logline.post.application.ResanitizeBodies;
 import com.logline.post.application.ShownBodies;
 import com.logline.post.domain.BodySanitizer;
 import com.logline.post.domain.SanitizedBody;
+import com.logline.post.domain.StaleBodies;
+import java.util.List;
+import com.logline.post.domain.StoredBody;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -39,6 +42,9 @@ class StaleBodyTest extends AccountTestBase {
     ShownBodies shown;
 
     @Autowired
+    StaleBodies stale;
+
+    @Autowired
     BodySanitizer sanitizer;
 
     @Autowired
@@ -63,6 +69,34 @@ class StaleBodyTest extends AccountTestBase {
         db.sql("INSERT INTO post_drafts (post_id, mode, body_html, sanitizer_version, saved_at) "
                         + "VALUES (:id, 'HTML', :body, :version, '2026-01-04')")
                 .param("id", postId).param("body", body).param("version", version).update();
+    }
+
+    /** 지시서 34의 1장 3. 실패한 글 5,000개, 전체 10,000개일 때 조회 시간. */
+    @Test
+    void skippingFiveThousandFailedPostsStaysFast() throws Exception {
+        long blog = blog();
+        db.sql("""
+                INSERT INTO posts (blog_id, client_key, state, mode, title, body_html, sanitizer_version, body_search,
+                    title_search, tags_search, summary, published_at)
+                SELECT :blog, gen_random_uuid(), 'PUBLISHED', 'HTML', '제목', '<p>' || repeat('가', 300) || '</p>',
+                    CASE WHEN n % 2 = 0 THEN 0 ELSE :version END, '', '', '', '', now()
+                FROM generate_series(1, 10000) n""")
+                .param("blog", blog).param("version", sanitizer.version()).update();
+        db.sql("INSERT INTO post_drafts (post_id, mode, body_html, sanitizer_version, saved_at) "
+                + "SELECT id, 'HTML', '<p>a</p>', sanitizer_version, now() FROM posts").update();
+        db.sql("ANALYZE").update();
+        List<Long> failed = db.sql("SELECT id FROM posts WHERE sanitizer_version = 0").query(Long.class).list();
+        assertThat(failed).hasSize(5000);
+
+        for (int turn = 0; turn < 3; turn++) {
+            long started = System.nanoTime();
+            assertThat(stale.published(sanitizer.version(), failed, 100)).isEmpty();
+            long published = System.nanoTime() - started;
+            assertThat(stale.drafts(sanitizer.version(), failed, 100)).isEmpty();
+            long drafts = System.nanoTime() - started - published;
+            System.out.printf("skip=5000 posts=10000 published=%.1fms drafts=%.1fms%n", published / 1e6, drafts / 1e6);
+            assertThat(published + drafts).isLessThan(2_000_000_000L);
+        }
     }
 
     private Map<String, Object> row(long id) {
@@ -170,7 +204,7 @@ class StaleBodyTest extends AccountTestBase {
         assertThat(job.run()).isEqualTo(99);
         assertThat(job.run()).isEqualTo(51);
         assertThat(job.run()).isZero();
-        assertThat(shown.of(failing, tooLong, 0)).isEmpty();
+        assertThat(shown.of(new StoredBody(failing, tooLong, 0))).isEmpty();
 
         assertThat(row(failing).get("body_html")).isEqualTo(tooLong);
         assertThat(output.getOut().split("stored body could not be sanitized again", -1)).hasSize(2);
@@ -180,10 +214,10 @@ class StaleBodyTest extends AccountTestBase {
     /** E4. 저장한 버전이 낮으면 첫 조회부터 새 규칙이 적용되고, 실패하면 원본이 나가지 않는다. */
     @Test
     void oldBodiesAreSanitizedWhenShown() {
-        assertThat(shown.of(1, OLD, 0)).map(SanitizedBody::html).contains("<p>옛 글</p>");
-        assertThat(shown.of(1, OLD, sanitizer.version() + 1)).map(SanitizedBody::html).contains("<p>옛 글</p>");
-        assertThat(shown.of(1, "<p>지금</p>", sanitizer.version())).map(SanitizedBody::html).contains("<p>지금</p>");
-        assertThat(shown.of(2, "<p>" + "a".repeat(600_000) + "</p>", 0)).isEqualTo(Optional.empty());
+        assertThat(shown.of(new StoredBody(1, OLD, 0))).map(SanitizedBody::html).contains("<p>옛 글</p>");
+        assertThat(shown.of(new StoredBody(1, OLD, sanitizer.version() + 1))).map(SanitizedBody::html).contains("<p>옛 글</p>");
+        assertThat(shown.of(new StoredBody(1, "<p>지금</p>", sanitizer.version()))).map(SanitizedBody::html).contains("<p>지금</p>");
+        assertThat(shown.of(new StoredBody(2, "<p>" + "a".repeat(600_000) + "</p>", 0))).isEqualTo(Optional.empty());
     }
 
     /** A4 */
@@ -191,7 +225,7 @@ class StaleBodyTest extends AccountTestBase {
     void theSanitizerRefusesToRunInsideATransaction() {
         assertThatThrownBy(() -> transaction.execute(status -> sanitizer.sanitize("<p>a</p>", Set.of())))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> transaction.execute(status -> shown.of(1, OLD, 0)))
+        assertThatThrownBy(() -> transaction.execute(status -> shown.of(new StoredBody(1, OLD, 0))))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> transaction.execute(status -> sanitizer.imageKeys("")))
                 .isInstanceOf(IllegalStateException.class);

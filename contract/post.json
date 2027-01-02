@@ -1,0 +1,56 @@
+{
+  "save": {
+    "id": 1,
+    "version": 1,
+    "savedAt": "2027-01-02T03:00:00Z",
+    "bodyHtml": "<p>안녕</p>",
+    "removed": [{"kind": "TAG", "name": "script", "count": 1}]
+  },
+  "publish": {
+    "id": 1,
+    "version": 2,
+    "savedAt": "2027-01-02T03:01:00Z",
+    "bodyHtml": "<p>안녕</p>",
+    "removed": [{"kind": "TAG", "name": "script", "count": 1}],
+    "publishedAt": "2027-01-02T03:01:00Z",
+    "share": {"visibility": "PUBLIC", "url": "https://logline.test/@writer/posts/1"},
+    "suspended": false
+  },
+  "detail": {
+    "id": 1,
+    "version": 2,
+    "state": "PUBLISHED",
+    "savedAt": "2027-01-02T03:01:00Z",
+    "editing": {
+      "mode": "RICH",
+      "title": "첫 글",
+      "bodyHtml": "<p>안녕</p>",
+      "tags": ["여행"],
+      "eventDate": "2026-05-01",
+      "coverImageKey": null
+    },
+    "hasDraft": false,
+    "publishedAt": "2027-01-02T03:01:00Z",
+    "share": {"visibility": "PUBLIC", "url": "https://logline.test/@writer/posts/1"},
+    "trashedAt": null,
+    "suspension": null
+  },
+  "list": {
+    "items": [
+      {
+        "id": 1,
+        "title": "첫 글",
+        "state": "PUBLISHED",
+        "visibility": "PUBLIC",
+        "hasDraft": false,
+        "suspended": false,
+        "trashedAt": null,
+        "purgeAt": null,
+        "publishedAt": "2027-01-02T03:01:00Z",
+        "updatedAt": "2027-01-02T03:01:00Z"
+      }
+    ],
+    "nextCursor": null
+  },
+  "share": {"visibility": "UNLISTED", "url": "https://logline.test/p/AAAAAAAAAAAAAAAAAAAAAA"}
+}

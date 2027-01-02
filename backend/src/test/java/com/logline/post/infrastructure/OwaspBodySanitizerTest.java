@@ -357,6 +357,61 @@ class OwaspBodySanitizerTest {
         }
     }
 
+    /** 결정기록 2027-01-01. 브라우저와 편집기가 적는 색이 사라지지 않는다. */
+    @Test
+    void rgbColorsBecomeHex() {
+        SanitizedPost result = sanitize("<p style=\"color: rgb(255, 0, 0); background-color:RGBA(0,128,0,1)\">a</p>"
+                + "<div style=\"border: 1px solid rgb(17 34 51 / 100%)\">b</div>"
+                + "<span style=\"color:rgb(100%,0%,50%)\">c</span>");
+
+        assertThat(result.removed()).isEmpty();
+        assertThat(result.body().html())
+                .contains("color:#ff0000", "background-color:#008000", "border:1px solid #112233", "color:#ff0080")
+                .doesNotContainIgnoringCase("rgb");
+        assertThat(html(result.body().html())).isEqualTo(result.body().html());
+    }
+
+    @Test
+    void translucentColorsAreRemovedAndReported() {
+        SanitizedPost result = sanitize("<p style=\"color:rgba(0,0,0,0.5);text-align:center\">a</p>"
+                + "<div style=\"border:1px solid rgba(0,0,0,.5)\">b</div>"
+                + "<span style=\"background-color:rgb(0 0 0 / 40%)\">c</span>");
+
+        assertThat(result.removed()).containsExactlyInAnyOrder(new Removal(Kind.STYLE, "color", 1),
+                new Removal(Kind.STYLE, "border", 1), new Removal(Kind.STYLE, "background-color", 1));
+        assertThat(result.body().html()).contains("text-align:center", "border:1px solid\"")
+                .doesNotContain("rgb", "color:");
+        assertThat(html(result.body().html())).isEqualTo(result.body().html());
+    }
+
+    /** 정화기는 border에서 알 수 없는 색만 빼고 알려 주지 않는다. */
+    @Test
+    void aColorDroppedFromBorderIsReported() {
+        SanitizedPost result = sanitize("<div style=\"border:1px solid hsl(0,100%,50%)\">b</div>");
+
+        assertThat(result.body().html()).doesNotContain("hsl");
+        assertThat(result.removed()).containsExactly(new Removal(Kind.STYLE, "border", 1));
+    }
+
+    /** 한 회원은 한 자리만 쓰고, 배경 작업은 사용자의 자리를 쓰지 않는다(설계 4.2). */
+    @Test
+    void oneMemberTakesOneTurnAndTheBackgroundJobTakesNone() throws Exception {
+        try (var mine = sanitizer.turns.acquire(1)) {
+            assertRejected(Rule.BUSY, () -> sanitizer.sanitize(1, "<p>a</p>", Set.of()));
+            assertRejected(Rule.BUSY, () -> sanitizer.imageKeys(1, "<p>a</p>"));
+            assertThat(sanitizer.sanitize(2, "<p>a</p>", Set.of()).body().html()).isEqualTo("<p>a</p>");
+            try (var other = sanitizer.turns.acquire(2)) {
+                assertThat(sanitizer.resanitize("<p>b</p>").body().html()).isEqualTo("<p>b</p>");
+            }
+        }
+        sanitizer.background.acquire();
+        try {
+            assertThat(sanitizer.sanitize(1, "<p>a</p>", Set.of()).body().html()).isEqualTo("<p>a</p>");
+        } finally {
+            sanitizer.background.release();
+        }
+    }
+
     private static void assertRejected(Rule rule, org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
         assertThatThrownBy(call).isInstanceOfSatisfying(RuleViolation.class,
                 e -> assertThat(e.rule()).isEqualTo(rule));

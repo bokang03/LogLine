@@ -31,5 +31,19 @@ public enum Rule {
     /** 정화한 본문이 너무 길다. */
     BODY_TOO_LONG,
     /** 본문을 안전하게 정화할 수 없다. */
-    SANITIZE_FAILED
+    SANITIZE_FAILED,
+    /** 없거나 내 것이 아니다. */
+    NOT_FOUND,
+    /** 처리하는 사이에 계정이 없어졌다. */
+    LOGIN_REQUIRED,
+    /** 휴지통에 있는 글이다. */
+    POST_TRASHED,
+    /** 발행한 적이 없는 글이다. */
+    NOT_PUBLISHED,
+    /** 게시 중단되어 공개 범위를 넓힐 수 없다. */
+    SHARING_BLOCKED,
+    /** 링크 공유 상태가 아니다. */
+    NOT_UNLISTED,
+    /** 휴지통에 없는 글이다. */
+    NOT_IN_TRASH
 }
