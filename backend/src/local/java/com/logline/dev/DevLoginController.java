@@ -1,10 +1,10 @@
 package com.logline.dev;
 
-import com.logline.common.security.LoginSession;
-import com.logline.common.security.MemberDirectory;
-import com.logline.common.security.SessionUser;
-import com.logline.common.site.OnSite;
-import com.logline.common.site.Site;
+import com.logline.global.security.LoginSession;
+import com.logline.global.security.MemberDirectory;
+import com.logline.global.security.SessionUser;
+import com.logline.global.site.OnSite;
+import com.logline.global.site.Site;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;

@@ -1,6 +1,6 @@
 package com.logline.dev;
 
-import com.logline.common.config.DevelopmentEnvironment;
+import com.logline.global.config.DevelopmentEnvironment;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 

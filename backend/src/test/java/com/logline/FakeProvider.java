@@ -1,6 +1,6 @@
 package com.logline;
 
-import com.logline.common.security.SocialProviders;
+import com.logline.global.security.SocialProviders;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -27,12 +27,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** 시험 안에서 켜는 소셜 로그인 제공자. 토큰과 공개 키 주소를 흉내 낸다. 키는 실행할 때 만든다. */
-final class FakeProvider {
+public final class FakeProvider {
 
-    static final String CLIENT_ID = "test-id";
+    public static final String CLIENT_ID = "test-id";
 
     /** 인가 코드 하나에 대한 답. */
-    record Answer(int status, long delayMillis, String idToken) {
+    public record Answer(int status, long delayMillis, String idToken) {
     }
 
     private final RSAKey key = newKey();
@@ -41,7 +41,7 @@ final class FakeProvider {
     private final HttpServer server;
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
-    FakeProvider() {
+    public FakeProvider() {
         try {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         } catch (IOException e) {
@@ -54,16 +54,16 @@ final class FakeProvider {
         server.start();
     }
 
-    void stop() {
+    public void stop() {
         server.stop(0);
         executor.shutdownNow();
     }
 
-    String base() {
+    public String base() {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
-    SocialProviders providers() {
+    public SocialProviders providers() {
         SocialProviders.Provider kakao = new SocialProviders.Provider(
                 base() + "/authorize", base() + "/token", base() + "/jwks", base(), true);
         SocialProviders.Provider google = new SocialProviders.Provider(
@@ -71,7 +71,7 @@ final class FakeProvider {
         return new SocialProviders(Map.of("kakao", kakao, "google", google));
     }
 
-    JWTClaimsSet.Builder claims(String subject, String nonce) {
+    public JWTClaimsSet.Builder claims(String subject, String nonce) {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder()
                 .issuer(base())
@@ -83,17 +83,17 @@ final class FakeProvider {
     }
 
     /** 올바른 ID 토큰을 돌려줄 인가 코드. */
-    String code(String subject, String nonce) {
+    public String code(String subject, String nonce) {
         return code(new Answer(200, 0, sign(claims(subject, nonce).build(), false)));
     }
 
-    String code(Answer answer) {
+    public String code(Answer answer) {
         String code = "code-" + UUID.randomUUID();
         codes.put(code, answer);
         return code;
     }
 
-    String sign(JWTClaimsSet claims, boolean withWrongKey) {
+    public String sign(JWTClaimsSet claims, boolean withWrongKey) {
         try {
             // 틀린 키로 서명해도 키 번호는 공개한 것을 적는다.
             SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),

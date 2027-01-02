@@ -1,7 +1,7 @@
 package com.logline.dev;
 
-import com.logline.image.domain.StorageFailure;
-import com.logline.image.infrastructure.TransactionFreeStorage;
+import com.logline.domain.image.storage.StorageFailure;
+import com.logline.domain.image.storage.TransactionFreeStorage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
