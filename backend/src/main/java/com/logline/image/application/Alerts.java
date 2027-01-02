@@ -15,6 +15,12 @@ final class Alerts {
         log.atError().addKeyValue("event", event).addKeyValue("alert", true).setCause(cause).log(message);
     }
 
+    /** use는 upload나 view다. */
+    static void tempSpaceLow(String use) {
+        log.atError().addKeyValue("event", "temp_space_low").addKeyValue("use", use).addKeyValue("alert", true)
+                .log("not enough temporary space");
+    }
+
     static void note(String event, String message, Throwable cause) {
         log.atWarn().addKeyValue("event", event).setCause(cause).log(message);
     }

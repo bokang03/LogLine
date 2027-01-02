@@ -26,7 +26,7 @@ class DownloadImage implements ImageDownloads {
 
     @Override
     public Optional<Path> download(String imageKey, boolean thumb) {
-        uploads.requireTempSpace();
+        uploads.requireViewTempSpace();
         Optional<ViewImage.Body> body = views.open(new ViewImage.Found(imageKey, thumb, null));
         if (body.isEmpty()) {
             return Optional.empty();

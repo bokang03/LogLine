@@ -131,22 +131,38 @@ class ReaderSendLimitTest extends ReaderTestBase {
 
     @ExtendWith(OutputCaptureExtension.class)
     @Test
-    void lowTemporarySpaceIsReportedOnceInFiveMinutes(CapturedOutput output) throws Exception {
+    void lowTemporarySpaceStopsUploadsFirstAndEachUseIsReportedOnceInFiveMinutes(CapturedOutput output)
+            throws Exception {
         String key = publicImage();
-        doReturn(0L).when(temp).usableBytes();
-        for (int i = 0; i < 5; i++) {
+        ApiClient uploader = member("s2", "other");
+        var file = TestImages.file(files, TestImages.encode(TestImages.picture(40, 20), "jpeg"));
+
+        doReturn(500L << 20).when(temp).usableBytes();
+        assertThat(uploader.upload(file).statusCode()).as("500MB 올리기").isEqualTo(503);
+        assertThat(status("/i/" + key)).as("500MB 보기").isEqualTo(200);
+        assertThat(alerts(output, "upload")).isEqualTo(1);
+        assertThat(alerts(output, "view")).isZero();
+
+        doReturn(100L << 20).when(temp).usableBytes();
+        for (int i = 0; i < 3; i++) {
+            assertThat(uploader.upload(file).statusCode()).isEqualTo(503);
             assertThat(status("/i/" + key)).isEqualTo(503);
         }
-        assertThat(alerts(output)).isEqualTo(1);
+        assertThat(alerts(output, "upload")).isEqualTo(1);
+        assertThat(alerts(output, "view")).isEqualTo(1);
+
         advance(Duration.ofMinutes(4));
         assertThat(status("/i/" + key)).isEqualTo(503);
-        assertThat(alerts(output)).isEqualTo(1);
+        assertThat(alerts(output, "view")).isEqualTo(1);
         advance(Duration.ofMinutes(1).plusSeconds(1));
         assertThat(status("/i/" + key)).isEqualTo(503);
-        assertThat(alerts(output)).isEqualTo(2);
+        assertThat(uploader.upload(file).statusCode()).isEqualTo(503);
+        assertThat(alerts(output, "view")).isEqualTo(2);
+        assertThat(alerts(output, "upload")).isEqualTo(2);
     }
 
-    private static long alerts(CapturedOutput output) {
-        return output.getAll().lines().filter(line -> line.contains("temp_space_low")).count();
+    private static long alerts(CapturedOutput output, String use) {
+        return output.getAll().lines()
+                .filter(line -> line.contains("temp_space_low") && line.contains(use)).count();
     }
 }

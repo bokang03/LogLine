@@ -35,7 +35,8 @@ public class UploadImage {
     public record Uploaded(String key, int width, int height, long usedBytes, long quotaBytes) {
     }
 
-    private static final long MIN_TEMP_BYTES = 1L << 30;
+    private static final long MIN_UPLOAD_TEMP_BYTES = 1L << 30;
+    private static final long MIN_VIEW_TEMP_BYTES = 200L << 20;
     private static final int CONCURRENT = 2;
     private static final Duration TEMP_ALERT_EVERY = Duration.ofMinutes(5);
     private static final long TURN_WAIT_MILLIS = 10_000;
@@ -49,7 +50,8 @@ public class UploadImage {
     private final CleanUpImages cleanUp;
     private final LockRetry retry;
     private final Clock clock;
-    private final AtomicReference<Instant> tempAlerted = new AtomicReference<>(Instant.MIN);
+    private final AtomicReference<Instant> uploadTempAlerted = new AtomicReference<>(Instant.MIN);
+    private final AtomicReference<Instant> viewTempAlerted = new AtomicReference<>(Instant.MIN);
     private final ConversionTurns turns = new ConversionTurns(CONCURRENT, TURN_WAIT_MILLIS);
 
     UploadImage(ImageRepository images, ImageConverter converter, ImageFiles files, TempSpace temp,
@@ -67,19 +69,28 @@ public class UploadImage {
 
     /** 파일을 받기 전에 확인한다. */
     public void requireTempSpace() {
-        if (temp.usableBytes() < MIN_TEMP_BYTES) {
-            alertTempSpace();
+        requireTempSpace(MIN_UPLOAD_TEMP_BYTES, "upload", uploadTempAlerted);
+    }
+
+    /** 방문자에게 보낼 이미지를 받기 전에 확인한다. 올리기보다 작은 공간으로 된다(설계 6.1). */
+    void requireViewTempSpace() {
+        requireTempSpace(MIN_VIEW_TEMP_BYTES, "view", viewTempAlerted);
+    }
+
+    private void requireTempSpace(long needed, String use, AtomicReference<Instant> alerted) {
+        if (temp.usableBytes() < needed) {
+            alertTempSpace(use, alerted);
             throw new RuleViolation(Rule.STORAGE_UNAVAILABLE);
         }
     }
 
-    /** 방문자 이미지도 이 확인을 거치므로, 알림은 5분에 한 번만 낸다. */
-    private void alertTempSpace() {
+    /** 알림은 올리기와 보기마다 5분에 한 번만 낸다. */
+    private void alertTempSpace(String use, AtomicReference<Instant> alerted) {
         Instant now = clock.instant();
-        Instant last = tempAlerted.get();
+        Instant last = alerted.get();
         if (!now.isBefore(last.equals(Instant.MIN) ? last : last.plus(TEMP_ALERT_EVERY))
-                && tempAlerted.compareAndSet(last, now)) {
-            Alerts.alert("temp_space_low", "not enough temporary space for uploads", null);
+                && alerted.compareAndSet(last, now)) {
+            Alerts.tempSpaceLow(use);
         }
     }
 

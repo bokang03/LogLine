@@ -57,7 +57,8 @@ class ImageScheduleTest extends ImageTestBase {
         await(() -> count("images") == 0);
         // PENDING의 파일은 10분 뒤에 지운다.
         advance(Duration.ofMinutes(11));
-        await(() -> storedFiles() == 0);
+        // 파일을 지운 뒤에 예약 행을 지우므로 둘 다 기다린다.
+        await(() -> storedFiles() == 0 && count("object_deletions") == 1);
 
         assertThat(db.sql("SELECT image_key FROM object_deletions").query(String.class).list())
                 .containsExactly("bad");

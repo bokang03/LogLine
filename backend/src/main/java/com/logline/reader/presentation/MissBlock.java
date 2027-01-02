@@ -39,6 +39,7 @@ class MissBlock implements HandlerInterceptor, WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // /t/**는 아직 없다. 9번 작업의 타임라인 공유 주소에서 쓴다.
         registry.addInterceptor(this).addPathPatterns("/p/**", "/t/**", "/preview/**").order(5);
     }
 
