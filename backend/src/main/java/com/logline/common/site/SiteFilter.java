@@ -47,7 +47,9 @@ class SiteFilter extends OncePerRequestFilter {
         request.setAttribute(Site.ATTRIBUTE, site);
         request.setAttribute("appUrl", addresses.appOrigin());
         Object original = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
-        request.setAttribute("reportTarget", original != null ? original : request.getRequestURI());
+        String target = (original != null ? original : request.getRequestURI()).toString();
+        // 미리보기 토큰은 다른 주소로 넘기지 않는다.
+        request.setAttribute("reportTarget", target.startsWith("/preview/") ? "/" : target);
         headers.apply(site, response);
         screen.index().ifPresent(index -> response.setHeader(AppScreen.VERSION_HEADER, index.version()));
 

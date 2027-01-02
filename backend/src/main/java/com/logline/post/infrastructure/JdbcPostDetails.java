@@ -20,7 +20,8 @@ class JdbcPostDetails implements PostDetails {
 
     @Override
     public Optional<StoredBody> publishedBody(long blogId, long postId) {
-        return db.sql("SELECT id, body_html, sanitizer_version FROM posts WHERE blog_id = ? AND id = ?")
+        return db.sql("SELECT id, body_html, sanitizer_version FROM posts WHERE blog_id = ? AND id = ?"
+                        + " AND body_html IS NOT NULL")
                 .params(blogId, postId)
                 .query((row, n) -> new StoredBody(row.getLong("id"), row.getString("body_html"),
                         row.getInt("sanitizer_version")))

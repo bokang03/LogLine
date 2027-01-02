@@ -2,6 +2,7 @@ package com.logline.post.domain;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * 본문 정화(설계 4.1, 4.2). DB를 부르지 않는다. 계산이 길어 트랜잭션 안에서 부르면 예외다.
@@ -35,4 +36,10 @@ public interface BodySanitizer {
      * 실패하면 예외이며 본문은 돌려주지 않는다.
      */
     SanitizedBody restore(String storedHtml, int storedVersion);
+
+    /**
+     * 화면에 낼 때 img의 src 끝에만 접근 값을 붙인다(설계 5.4). 해석기로 바꾸며 다른 것은 그대로다. 저장하지
+     * 않는다.
+     */
+    String withImageQuery(SanitizedBody body, UnaryOperator<String> query);
 }

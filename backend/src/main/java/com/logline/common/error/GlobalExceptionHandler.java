@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import com.logline.common.rule.RuleViolation;
 import java.util.Optional;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -28,6 +29,12 @@ class GlobalExceptionHandler {
         ErrorCode code = ErrorCode.INVALID_INPUT;
         ErrorPages.note(request, code, "request_rejected");
         return ErrorPages.render(request, code.status(), code, code.message());
+    }
+
+    /** 잘못된 % 표기처럼 해석할 수 없는 쿼리 값은 서버 오류가 아니다. */
+    @ExceptionHandler(InvalidParameterException.class)
+    Object undecodable(HttpServletRequest request) {
+        return unreadable(request);
     }
 
     @ExceptionHandler(Exception.class)

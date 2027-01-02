@@ -5,7 +5,7 @@ import static com.logline.post.infrastructure.Attacks.KEY;
 import java.util.Random;
 
 /** 태그와 속성, 따옴표, 주석 조각을 마구 이어 붙인 HTML */
-final class Fuzz {
+public final class Fuzz {
 
     private static final String OTHER = "BBBBBBBBBBBBBBBBBBBBBB";
 
@@ -19,7 +19,7 @@ final class Fuzz {
             + "javascript: data: https://a.test/ mailto:a@b //evil.test/x /i/" + KEY + " /i/" + OTHER
             + " color: width: padding: -1px red 10px ; text 글 한 😀 \n \n \t \r \u0000").split(" ");
 
-    static String document(Random random) {
+    public static String document(Random random) {
         StringBuilder input = new StringBuilder();
         int length = 1 + random.nextInt(40);
         for (int i = 0; i < length; i++) {

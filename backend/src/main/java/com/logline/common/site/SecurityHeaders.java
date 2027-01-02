@@ -7,10 +7,11 @@ import org.springframework.stereotype.Component;
 
 /** 설계 1.3의 응답 헤더. 값은 여기에서만 정하고 setHeader로 써서 두 번 붙지 않는다. */
 @Component
-class SecurityHeaders {
+public class SecurityHeaders {
 
     private final Map<String, String> blog = new LinkedHashMap<>();
     private final Map<String, String> app = new LinkedHashMap<>();
+    private final String framedByApp;
 
     SecurityHeaders(SiteAddresses addresses) {
         blog.put("Content-Security-Policy", "default-src 'none'; script-src 'none'; style-src 'self'; "
@@ -28,6 +29,14 @@ class SecurityHeaders {
         app.put("X-Content-Type-Options", "nosniff");
         app.put("Cross-Origin-Opener-Policy", "same-origin");
         app.put("Cache-Control", "no-store");
+
+        framedByApp = blog.get("Content-Security-Policy")
+                .replace("frame-ancestors 'none'", "frame-ancestors " + addresses.appOrigin());
+    }
+
+    /** 미리보기만 작업 주소의 iframe으로 열 수 있다(설계 1.3). */
+    public void allowFramingByApp(HttpServletResponse response) {
+        response.setHeader("Content-Security-Policy", framedByApp);
     }
 
     /** 정적 파일은 처리기가 Cache-Control만 1년 캐시로 바꾼다. */

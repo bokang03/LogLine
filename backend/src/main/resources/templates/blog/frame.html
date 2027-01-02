@@ -1,13 +1,34 @@
 <!DOCTYPE html>
-<!-- 사용자의 글과 꾸미기는 선언형 Shadow DOM 안에 둔다(설계 1.3). 모델: title, styles, content -->
+<!-- 글 한 편. 사용자의 글과 꾸미기는 선언형 Shadow DOM 안에 둔다(설계 1.3).
+     본문(body)은 ShownBodies를 거친 것이며 이 파일의 한 줄에서만 HTML로 넣는다. 나머지는 모두 글자로 넣는다. -->
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{blog/layout :: head(${title})}"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title}">LogLine</title>
+  <meta property="og:type" content="article">
+  <meta property="og:title" th:content="${title}">
+  <meta th:if="${summary != null}" property="og:description" th:content="${summary}">
+  <meta th:if="${ogImage != null}" property="og:image" th:content="${ogImage}">
+  <link rel="stylesheet" th:href="@{/assets/blog/blog.css}">
+</head>
 <body>
 <header th:replace="~{blog/layout :: header}"></header>
 <main class="ll-user">
   <div><template shadowrootmode="open">
     <link rel="stylesheet" th:each="style : ${styles}" th:href="@{${style}}">
-    <article th:text="${content}"></article>
+    <div class="page">
+      <p th:if="${blog != null}" class="blog"><a th:href="@{'/@' + ${blog.handle}}" th:text="${blog.name}">블로그</a></p>
+      <h1 th:if="${blog != null}" th:text="${title}">제목</h1>
+      <p th:if="${date != null}" class="meta">
+        <span th:if="${publishedDate}">발행일 </span><span th:text="${date}">날짜</span>
+      </p>
+      <p th:if="${tags != null and !tags.isEmpty()}" class="tags">
+        <a th:each="tag : ${tags}" th:href="@{'/@' + ${blog.handle}(tag=${tag})}" th:text="'#' + ${tag}">태그</a>
+      </p>
+      <article th:if="${body != null}" th:utext="${body}"></article>
+      <p th:if="${body == null}">이 글을 지금 표시할 수 없어요.</p>
+    </div>
   </template><p>브라우저를 최신 버전으로 바꿔 주세요.</p></div>
 </main>
 <footer th:replace="~{blog/layout :: footer}"></footer>

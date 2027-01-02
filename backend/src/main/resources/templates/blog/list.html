@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{blog/layout :: head(${blog.name})}"></head>
+<body>
+<header th:replace="~{blog/layout :: header}"></header>
+<main class="ll-user">
+  <div><template shadowrootmode="open">
+    <link rel="stylesheet" th:each="style : ${styles}" th:href="@{${style}}">
+    <div class="page">
+      <h1><a th:href="@{'/@' + ${blog.handle}}" th:text="${blog.name}">블로그</a></h1>
+      <p class="intro" th:if="${!blog.intro.isEmpty()}" th:text="${blog.intro}">소개</p>
+      <p th:if="${tag != null}">태그 <strong th:text="'#' + ${tag}">태그</strong></p>
+      <p th:if="${cards.isEmpty()}">아직 공개한 글이 없어요.</p>
+      <section class="card" th:each="card : ${cards}">
+        <img th:if="${card.image != null}" th:src="${card.image}" alt="">
+        <h2><a th:href="${card.url}" th:text="${card.title}">제목</a></h2>
+        <p class="meta"><span th:if="${card.publishedDate}">발행일 </span><span th:text="${card.date}">날짜</span></p>
+        <p class="tags" th:if="${!card.tags.isEmpty()}">
+          <a th:each="name : ${card.tags}" th:href="@{'/@' + ${blog.handle}(tag=${name})}" th:text="'#' + ${name}">태그</a>
+        </p>
+        <p th:text="${card.summary}">요약</p>
+      </section>
+      <p th:if="${next != null}"><a th:href="${tag == null} ? @{'/@' + ${blog.handle}(cursor=${next})} : @{'/@' + ${blog.handle}(tag=${tag},cursor=${next})}">다음 글</a></p>
+    </div>
+  </template><p>브라우저를 최신 버전으로 바꿔 주세요.</p></div>
+</main>
+<footer th:replace="~{blog/layout :: footer}"></footer>
+</body>
+</html>

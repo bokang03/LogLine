@@ -80,6 +80,9 @@ abstract class ImageTestBase extends AccountTestBase {
         final List<String> written = new CopyOnWriteArrayList<>();
         volatile Consumer<String> beforeWrite = name -> { };
         volatile boolean failDeletes;
+        volatile Consumer<String> beforeRead = name -> { };
+        /** 읽으려고 열고 아직 닫지 않은 저장소 연결 */
+        final java.util.concurrent.atomic.AtomicInteger openReads = new java.util.concurrent.atomic.AtomicInteger();
 
         FaultyStorage(ImageStorage real) {
             this.real = real;
@@ -89,6 +92,7 @@ abstract class ImageTestBase extends AccountTestBase {
             written.clear();
             beforeWrite = name -> { };
             failDeletes = false;
+            beforeRead = name -> { };
         }
 
         @Override
@@ -100,7 +104,22 @@ abstract class ImageTestBase extends AccountTestBase {
 
         @Override
         public Optional<Content> read(String name) {
-            return real.read(name);
+            beforeRead.accept(name);
+            return real.read(name).map(content -> {
+                openReads.incrementAndGet();
+                return new Content(new java.io.FilterInputStream(content.stream()) {
+                    private boolean closed;
+
+                    @Override
+                    public void close() throws java.io.IOException {
+                        if (!closed) {
+                            closed = true;
+                            openReads.decrementAndGet();
+                        }
+                        super.close();
+                    }
+                }, content.length());
+            });
         }
 
         @Override

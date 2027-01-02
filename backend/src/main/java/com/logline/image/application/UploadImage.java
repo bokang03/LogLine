@@ -16,6 +16,9 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.concurrent.atomic.AtomicReference;
+import java.time.Instant;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +37,7 @@ public class UploadImage {
 
     private static final long MIN_TEMP_BYTES = 1L << 30;
     private static final int CONCURRENT = 2;
+    private static final Duration TEMP_ALERT_EVERY = Duration.ofMinutes(5);
     private static final long TURN_WAIT_MILLIS = 10_000;
 
     private final ImageRepository images;
@@ -45,6 +49,7 @@ public class UploadImage {
     private final CleanUpImages cleanUp;
     private final LockRetry retry;
     private final Clock clock;
+    private final AtomicReference<Instant> tempAlerted = new AtomicReference<>(Instant.MIN);
     private final ConversionTurns turns = new ConversionTurns(CONCURRENT, TURN_WAIT_MILLIS);
 
     UploadImage(ImageRepository images, ImageConverter converter, ImageFiles files, TempSpace temp,
@@ -63,8 +68,18 @@ public class UploadImage {
     /** 파일을 받기 전에 확인한다. */
     public void requireTempSpace() {
         if (temp.usableBytes() < MIN_TEMP_BYTES) {
-            Alerts.alert("temp_space_low", "not enough temporary space for uploads", null);
+            alertTempSpace();
             throw new RuleViolation(Rule.STORAGE_UNAVAILABLE);
+        }
+    }
+
+    /** 방문자 이미지도 이 확인을 거치므로, 알림은 5분에 한 번만 낸다. */
+    private void alertTempSpace() {
+        Instant now = clock.instant();
+        Instant last = tempAlerted.get();
+        if (!now.isBefore(last.equals(Instant.MIN) ? last : last.plus(TEMP_ALERT_EVERY))
+                && tempAlerted.compareAndSet(last, now)) {
+            Alerts.alert("temp_space_low", "not enough temporary space for uploads", null);
         }
     }
 

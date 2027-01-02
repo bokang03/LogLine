@@ -52,5 +52,6 @@
     ],
     "nextCursor": null
   },
-  "share": {"visibility": "UNLISTED", "url": "https://logline.test/p/AAAAAAAAAAAAAAAAAAAAAA"}
+  "share": {"visibility": "UNLISTED", "url": "https://logline.test/p/AAAAAAAAAAAAAAAAAAAAAA"},
+  "preview": {"url": "https://logline.test/preview/1.D.1798862400.AAAAAAAAAAAAAAAAAAAAAA", "expiresAt": "2027-01-02T03:10:00Z"}
 }

@@ -253,11 +253,10 @@ class PostApiTest extends PostTestBase {
         JsonNode published = publish(client, id, 1, "UNLISTED", content("글", "<p>a</p>"));
         String url = published.get("share").get("url").asString();
         assertThat(url).matches("https://" + AppTest.BLOG_HOST + "/p/[A-Za-z0-9_-]{22}");
-        // 7번 작업 전까지 그 화면은 없다.
         HttpRequest share = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
                 + "/p/" + url.substring(url.lastIndexOf('/') + 1))).header("Host", AppTest.BLOG_HOST).build();
         assertThat(HttpClient.newHttpClient().send(share, HttpResponse.BodyHandlers.discarding()).statusCode())
-                .isEqualTo(404);
+                .isEqualTo(200);
         JsonNode renewed = ok(201, client.write("POST", post + "/share-link", null));
         assertThat(renewed.get("url").asString()).isNotEqualTo(url);
         JsonNode open = ok(200, client.write("PUT", post + "/visibility", "{\"visibility\":\"PRIVATE\"}"));
@@ -611,6 +610,14 @@ class PostApiTest extends PostTestBase {
                 Thread.sleep(200);
             }
         }
+    }
+
+    @Test
+    void previewResponseMatchesTheContract() throws Exception {
+        ApiClient client = member("s1", "writer");
+        long id = create(client, content("글", "<p>a</p>"));
+        matches("preview", ok(201, client.write("POST", "/api/posts/" + id + "/previews", "{\"source\":\"DRAFT\"}")),
+                "url", "expiresAt");
     }
 
     private JsonNode list(ApiClient client, String filter) throws IOException, InterruptedException {

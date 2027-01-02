@@ -97,7 +97,7 @@ public final class RateLimiter {
     }
 
     /** IPv4가 IPv6 표기(::ffff:)로 와도 IPv4가 된다. 주소를 찾아보지(DNS) 않는다. */
-    private static String key(String address) {
+    public static String key(String address) {
         int zone = address.indexOf('%');
         try {
             InetAddress parsed = InetAddress.ofLiteral(zone < 0 ? address : address.substring(0, zone));

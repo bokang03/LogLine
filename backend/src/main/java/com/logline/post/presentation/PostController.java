@@ -11,6 +11,7 @@ import com.logline.common.site.Site;
 import com.logline.common.site.SiteAddresses;
 import com.logline.post.application.ChangePost;
 import com.logline.post.application.ContentInput;
+import com.logline.post.application.PreviewPost;
 import com.logline.post.application.ReadPost;
 import com.logline.post.application.SavePost;
 import com.logline.post.application.Saved;
@@ -62,6 +63,16 @@ class PostController {
     record Change(String visibility) {
     }
 
+    record PreviewRequest(String source) {
+    }
+
+    record PreviewLink(String url, Instant expiresAt) {
+        @Override
+        public String toString() {
+            return "PreviewLink";
+        }
+    }
+
     record ShareState(String visibility, String url) {
         @Override
         public String toString() {
@@ -89,9 +100,12 @@ class PostController {
     private final RateLimiter creations;
     private final RateLimiter drafts;
     private final RateLimiter publications;
+    private final RateLimiter stateChanges;
+    private final PreviewPost previews;
 
-    PostController(SavePost saves, ChangePost changes, ReadPost reads, PostQueries queries, SiteAddresses addresses,
+    PostController(PreviewPost previews, SavePost saves, ChangePost changes, ReadPost reads, PostQueries queries, SiteAddresses addresses,
             JsonMapper json, Clock clock) {
+        this.previews = previews;
         this.saves = saves;
         this.changes = changes;
         this.reads = reads;
@@ -101,6 +115,7 @@ class PostController {
         this.creations = new RateLimiter(60, Duration.ofHours(1), 10_000, clock);
         this.drafts = new RateLimiter(60, 10_000, clock);
         this.publications = new RateLimiter(60, 10_000, clock);
+        this.stateChanges = new RateLimiter(120, 10_000, clock);
     }
 
     @GetMapping
@@ -141,7 +156,9 @@ class PostController {
     }
 
     @DeleteMapping("/{id}/draft")
-    Detail discardDraft(@PathVariable long id, @RequestParam(required = false) Long version) {
+    Detail discardDraft(@PathVariable long id, @RequestParam(required = false) Long version,
+            HttpServletResponse response) {
+        limitChange(response);
         List<InvalidField> fields = new ArrayList<>();
         long seen = version(version, fields);
         throwIf(fields);
@@ -164,32 +181,50 @@ class PostController {
     }
 
     @PutMapping("/{id}/visibility")
-    ShareState changeVisibility(@PathVariable long id, @RequestBody Change change) {
+    ShareState changeVisibility(@PathVariable long id, @RequestBody Change change, HttpServletResponse response) {
+        limitChange(response);
         return share(changes.changeVisibility(member(), id, change.visibility()));
     }
 
     @PostMapping("/{id}/share-link")
     @ResponseStatus(HttpStatus.CREATED)
-    ShareState renewShareLink(@PathVariable long id) {
+    ShareState renewShareLink(@PathVariable long id, HttpServletResponse response) {
+        limitChange(response);
         return share(changes.renewShareLink(member(), id));
     }
 
     @PutMapping("/{id}/trash")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void trash(@PathVariable long id) {
+    void trash(@PathVariable long id, HttpServletResponse response) {
+        limitChange(response);
         changes.trash(member(), id);
     }
 
     @DeleteMapping("/{id}/trash")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void restore(@PathVariable long id) {
+    void restore(@PathVariable long id, HttpServletResponse response) {
+        limitChange(response);
         changes.restore(member(), id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable long id) {
+    void delete(@PathVariable long id, HttpServletResponse response) {
+        limitChange(response);
         changes.delete(member(), id);
+    }
+
+    @PostMapping(path = "/{id}/previews", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    PreviewLink preview(@PathVariable long id, @RequestBody PreviewRequest request, HttpServletResponse response) {
+        limitChange(response);
+        PreviewPost.Issued issued = previews.issue(member(), id, request.source());
+        return new PreviewLink(addresses.blogOrigin() + "/preview/" + issued.token(), issued.expiresAt());
+    }
+
+    /** 글 상태를 바꾸는 요청은 회원마다 합쳐서 센다(설계 3.5). */
+    private void limitChange(HttpServletResponse response) {
+        limit(stateChanges, member(), response);
     }
 
     private static long member() {

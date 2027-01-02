@@ -1,0 +1,15 @@
+/* 본문의 기본 모양만 정한다. 글에 직접 정한 색과 크기는 그대로 적용된다(설계 1.3). */
+:host { display: block; background: #16181d; color: #e6e6e6; min-height: 60vh; }
+.page { max-width: 40rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere;  }
+a { color: #8ab4f8; }
+h1 { line-height: 1.3; }
+.meta, .blog { opacity: 0.75; font-size: 0.9rem; }
+.tags a { margin-right: 0.5rem; }
+.card { border-top: 1px solid currentColor; padding: 0.5rem 0; }
+.card img { max-width: 10rem; height: auto; }
+/* 좁은 화면에서 큰 것이 화면 밖으로 밀려나지 않게 한다. */
+img, video { max-width: 100%; height: auto; }
+table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+td, th { border: 1px solid currentColor; padding: 0.25rem 0.5rem; }
+pre { max-width: 100%; overflow-x: auto; white-space: pre; overflow-wrap: normal; }
+blockquote { border-left: 3px solid currentColor; margin-left: 0; padding-left: 1rem; }

@@ -102,7 +102,7 @@ public class SavePost {
             find(blogId, postId).requireWritable(version);
             return null;
         };
-        return save(memberId, blogId, postId, draft, precheck, Optional::empty, (content, removed) -> {
+        return save(memberId, blogId, postId, draft, precheck, null, (content, removed) -> {
             Post post = find(blogId, postId);
             post.saveDraft(version, content, now());
             requireImages(blogId, content);
@@ -231,7 +231,7 @@ public class SavePost {
     private Saved save(long memberId, long blogId, Long postId, Draft draft, Supplier<Void> precheck,
             Supplier<Optional<Resent>> resent, Write write) {
         // 이미 처리한 요청이면 정화하지 않는다. 판단은 잠근 뒤에 한 번 더 한다.
-        if (transactions.inTransaction(resent).isPresent()) {
+        if (resent != null && transactions.inTransaction(resent).isPresent()) {
             Optional<Resent> done = transactions.inTransaction(() -> {
                 locks.lock(blogId);
                 blogOf(memberId);

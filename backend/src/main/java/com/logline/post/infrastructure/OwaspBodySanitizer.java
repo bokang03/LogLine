@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -395,6 +396,23 @@ class OwaspBodySanitizer implements BodySanitizer {
                 removals.add(Removal.Kind.ATTRIBUTE, "href", 1);
             }
         }
+    }
+
+    @Override
+    public String withImageQuery(SanitizedBody body, UnaryOperator<String> query) {
+        Document document = parse(body.html());
+        boolean changed = false;
+        for (Element image : document.body().select("img")) {
+            Matcher source = STORED_SOURCE.matcher(image.attr("src"));
+            if (source.matches()) {
+                String value = query.apply(source.group(1));
+                if (value != null) {
+                    image.attr("src", image.attr("src") + "?" + value);
+                    changed = true;
+                }
+            }
+        }
+        return changed ? document.body().html() : body.html();
     }
 
     private static Document parse(String html) {

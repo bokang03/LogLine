@@ -181,7 +181,7 @@ public class ProbeControllers {
         String hostile(Model model) {
             model.addAttribute("title", "E6");
             model.addAttribute("styles", java.util.List.of("/assets/blog/theme-basic.css", "/assets/blog/theme-hostile.css"));
-            model.addAttribute("content", "사용자의 글 ".repeat(200));
+            model.addAttribute("body", "사용자의 글 ".repeat(200));
             return "blog/frame";
         }
 

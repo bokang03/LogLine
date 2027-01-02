@@ -10,7 +10,8 @@ public record Share(long postId, String visibility, boolean published, String to
     }
 
     static Share of(long postId, Post post) {
-        return new Share(postId, post.visibility().name(), post.isPublished(),
+        // 휴지통의 글은 주소를 주지 않는다. 복원하면 같은 토큰으로 다시 열린다.
+        return new Share(postId, post.visibility().name(), post.isPublished() && post.trashedAt() == null,
                 post.shareToken() == null ? null : post.shareToken().value());
     }
 

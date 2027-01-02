@@ -45,5 +45,7 @@ public enum Rule {
     /** 링크 공유 상태가 아니다. */
     NOT_UNLISTED,
     /** 휴지통에 없는 글이다. */
-    NOT_IN_TRASH
+    NOT_IN_TRASH,
+    /** 미리 볼 내용이 없다. */
+    PREVIEW_UNAVAILABLE
 }
